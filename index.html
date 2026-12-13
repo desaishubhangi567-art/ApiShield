@@ -1,0 +1,885 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APIShield</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout concept: fixed left rail of 30 modules, sticky status bar, one working surface.
+   Palette: deep navy ground, electric blue primary, cyan for data, semantic severity colors kept separate. */
+:root{
+  --bg:#070f22; --panel:#0d1a38; --panel2:#132652; --line:#1f3566; --fg:#dbe5f7; --muted:#8aa0c7;
+  --blue:#3b82f6; --cyan:#22d3ee; --crit:#f0506e; --high:#f59e42; --med:#e9c046; --low:#4ea8de; --ok:#34d399;
+  --font:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:14px/1.5 var(--font);padding-block:0;padding-left:0;padding-right:0}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--panel)}
+a{color:var(--cyan)}
+.app{display:grid;grid-template-columns:268px minmax(0,1fr);min-height:100vh}
+.rail{background:var(--panel);border-right:1px solid var(--line);position:sticky;top:env(safe-area-inset-top,0px);height:calc(100vh - env(safe-area-inset-top,0px));overflow-y:auto;padding:16px 10px 24px max(10px,env(safe-area-inset-left,0px))}
+.brand{display:flex;gap:10px;align-items:center;padding:4px 8px 14px}
+.brand svg{flex:none}
+.brand b{font-size:18px;letter-spacing:.2px;display:block;line-height:1.1}
+.brand span{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.nav{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:6px;color:var(--fg);text-decoration:none;font-size:13px}
+.nav:hover{background:var(--panel2)}
+.nav.on{background:rgba(59,130,246,.22);color:#fff}
+.nav .dot{width:7px;height:7px;border-radius:50%;flex:none;background:var(--ok)}
+.nav .dot.partial{background:var(--med)} .nav .dot.planned{background:var(--line)}input[type=number]{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 10px}
+.nav .t{flex:1;min-width:0}
+a.card{text-decoration:none;font-weight:600}
+.main{min-width:0;display:flex;flex-direction:column}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--panel);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px max(16px,env(safe-area-inset-right,0px)) 10px 16px}
+.bar .l{display:flex;gap:10px;align-items:center;min-width:0}
+.pill{font-family:var(--mono);font-size:11px;padding:3px 8px;border-radius:999px;border:1px solid var(--med);color:var(--med)}
+.content{padding:22px max(16px,env(safe-area-inset-right,0px)) 60px 24px;max-width:1280px;width:100%}
+h1{font-size:24px;margin:0 0 4px;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:15px;margin:22px 0 8px;font-weight:600}
+.sub{color:var(--muted);max-width:75ch;margin:0 0 16px}
+.menu{display:none}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.grid2{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;min-width:0}
+.stat .k{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.stat .v{font-size:30px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2}
+.stat .h{font-size:12px;color:var(--muted)}
+.note{border:1px solid;border-radius:8px;padding:9px 12px;margin:0 0 14px;font-size:13px}
+.note.info{border-color:rgba(59,130,246,.5);background:rgba(59,130,246,.1)}
+.note.warn{border-color:rgba(233,192,70,.5);background:rgba(233,192,70,.08)}
+.note.err{border-color:rgba(240,80,110,.5);background:rgba(240,80,110,.1)}
+.note.ok{border-color:rgba(52,211,153,.5);background:rgba(52,211,153,.08)}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:500;padding:8px 10px;white-space:nowrap}
+td{padding:8px 10px;border-top:1px solid var(--line);vertical-align:top}
+tr.click{cursor:pointer} tr.click:hover td{background:rgba(59,130,246,.07)}
+.mono{font-family:var(--mono);font-size:12px}
+.muted{color:var(--muted)} .small{font-size:12px}
+input,select,textarea,button{font:inherit;color:var(--fg)}
+input[type=text],input[type=url],input[type=search],input[type=number],select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 10px;max-width:100%}
+textarea{width:100%;font-family:var(--mono);font-size:12px;resize:vertical}
+input:focus,select:focus,textarea:focus,button:focus-visible,.nav:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
+.btn{background:var(--blue);border:0;border-radius:6px;padding:7px 13px;font-weight:500;cursor:pointer;color:#fff}
+.btn:hover{background:#5493f7} .btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.g{background:transparent;border:1px solid var(--line);color:var(--fg)} .btn.g:hover{background:var(--panel2)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.badge{display:inline-block;font-size:11px;padding:1px 8px;border-radius:4px;border:1px solid var(--line);white-space:nowrap}
+.s-CRITICAL{color:var(--crit);border-color:var(--crit)} .s-HIGH{color:var(--high);border-color:var(--high)}
+.s-MEDIUM{color:var(--med);border-color:var(--med)} .s-LOW{color:var(--low);border-color:var(--low)} .s-INFO{color:var(--muted)}
+.t-VERIFIED,.t-TESTED{color:var(--ok);border-color:var(--ok)} .t-DETECTED{color:var(--low);border-color:var(--low)}
+.t-SUSPECTED,.t-PARTIAL{color:var(--med);border-color:var(--med)} .t-NEEDS_MANUAL_REVIEW{color:#b794f6;border-color:#b794f6}
+.t-NOT_TESTED{color:var(--crit);border-color:rgba(240,80,110,.5)} .t-FALSE_POSITIVE,.t-NOT_APPLICABLE,.t-UNABLE_TO_VERIFY,.t-NOT_TESTABLE{color:var(--muted)}
+.t-BLOCKED_CREDENTIALS{color:var(--high);border-color:var(--high)}
+.bars{display:flex;flex-direction:column;gap:7px}
+.bar-r{display:grid;grid-template-columns:78px 1fr 34px;gap:8px;align-items:center;font-size:12px}
+.bar-r i{display:block;height:10px;border-radius:3px}
+.stack{display:flex;height:14px;border-radius:4px;overflow:hidden;background:var(--bg);border:1px solid var(--line)}
+.cell{display:inline-block;min-width:30px;text-align:center;padding:1px 6px;border-radius:4px;font-size:12px;border:1px solid var(--line)}
+.cell.m{cursor:pointer}
+pre.ev{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px;overflow-x:auto;font-family:var(--mono);font-size:11.5px;margin:6px 0}
+.svgw{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.svgw text{fill:var(--fg);font-family:var(--mono);font-size:11px}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:4px 12px;font-size:13px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.fx{display:flex;flex-direction:column;gap:8px}
+@media (max-width:860px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .rail{position:fixed;inset:0 auto 0 0;width:min(300px,86vw);z-index:40;height:100%;padding-top:calc(16px + env(safe-area-inset-top,0px));transform:translateX(-102%);transition:transform .18s}
+  .rail.open{transform:none}
+  .menu{display:inline-block}
+  .content{padding-left:16px}
+  .kv{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){.rail{transition:none}}
+</style>
+
+<div class="app">
+  <aside class="rail" id="rail" aria-label="Modules">
+    <div class="brand">
+      <svg width="30" height="34" viewBox="0 0 30 34" aria-hidden="true"><path d="M15 1 2 6v10c0 8.5 5.6 14.6 13 17 7.4-2.4 13-8.5 13-17V6z" fill="none" stroke="#22d3ee" stroke-width="2"/><path d="M9 17l4 4 8-9" fill="none" stroke="#3b82f6" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div><b>APIShield</b><span>Discover · Analyze · Protect · Verify</span></div>
+    </div>
+    <nav id="nav"></nav>
+  </aside>
+  <div class="main">
+    <div class="bar">
+      <div class="l"><button class="btn g menu" id="menuBtn" aria-label="Open modules">Modules</button><span class="pill">DEMO MODE</span><span class="small muted" id="dataTag"></span></div>
+      <div class="row"><button class="btn g" data-act="loadSample">Load sample project</button><button class="btn g" data-act="clearAll">Clear all data</button></div>
+    </div>
+    <main class="content" id="view"></main>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function pathKey(raw){let p=raw.split("?")[0].split("#")[0].trim();if(!p.startsWith("/"))p="/"+p;p=p.replace(/\/+/g,"/");if(p.length>1&&p.endsWith("/"))p=p.slice(0,-1);
+  return p.split("/").map(s=>{if(!s)return s;if(/^\{.+\}$/.test(s)||/^:.+/.test(s)||/^<.+>$/.test(s)||/^\[.+\]$/.test(s))return"{param}";if(/^\d+$/.test(s)||UUID.test(s))return"{param}";return s.toLowerCase()}).join("/")||"/"}
+const hasParam=p=>/\{[^}]+\}|:[A-Za-z_]|<[^>]+>/.test(p);
+const sens=p=>/(payment|card|billing|password|ssn|secret|admin|token|health)/i.test(p)?"HIGH":/(user|account|profile|order|customer|email|auth|login)/i.test(p)?"MEDIUM":"LOW";
+const DIMS=["discovery","authentication","authorization","inputValidation","sensitiveData","rateLimit","businessLogic","schemaValidation","regression"];
+
+/* ---------- state ---------- */
+let S={ep:new Map(),obsRows:0,traffic:[],findings:[],tasks:[],targets:[],deps:[],sample:false};
+let ui={q:"",method:"",auth:"",dep:false,open:new Set(),msg:null,rf:"",sel:null,tpOut:null,jwtOut:null,hdrMsg:null,node:null,aiSel:null};
+let seq=1;
+function upsert(method,path,flags){const key=method+" "+pathKey(path);let e=S.ep.get(key);
+  if(!e){e={key,method,path,summary:"",requiresAuth:null,deprecated:false,documented:false,observed:0,inCode:false,sensitivity:sens(path),cov:{}};S.ep.set(key,e)}
+  Object.assign(e,flags);return e}
+
+/* ---------- import logic ---------- */
+function parseSpec(doc){const out=[];const M=["get","post","put","patch","delete","head","options"];
+  if(doc.openapi||doc.swagger){const g=Array.isArray(doc.security)?doc.security.length>0:null;
+    for(const[p,it]of Object.entries(doc.paths||{}))for(const m of M){const op=it&&it[m];if(!op)continue;
+      let a=g;if(Array.isArray(op.security))a=op.security.length>0;
+      out.push({method:m.toUpperCase(),path:p,summary:op.summary||op.operationId||"",requiresAuth:a,deprecated:op.deprecated===true})}
+    return{format:doc.openapi?"OpenAPI "+doc.openapi:"Swagger 2.0",out}}
+  if(doc.info&&Array.isArray(doc.item)){const walk=(items)=>{for(const it of items){if(Array.isArray(it.item)){walk(it.item);continue}
+      const r=it.request;if(!r)continue;const u=typeof r.url==="string"?r.url:(r.url&&r.url.raw)||"/"+((r.url&&r.url.path)||[]).join("/");
+      const path=u.replace(/^\{\{[^}]+\}\}/,"").replace(/^https?:\/\/[^/]+/,"")||"/";
+      out.push({method:String(r.method||"GET").toUpperCase(),path:path.split("?")[0],summary:it.name||"",requiresAuth:r.auth?r.auth.type!=="noauth":(doc.auth?doc.auth.type!=="noauth":null),deprecated:false})}};
+    walk(doc.item);return{format:"Postman collection",out}}
+  throw new Error("Unrecognized format. This demo reads OpenAPI 3 / Swagger 2 / Postman as JSON (YAML is supported in the full app).")}
+function importSpec(text){let doc;try{doc=JSON.parse(text)}catch{throw new Error("Not valid JSON.")}
+  const r=parseSpec(doc);r.out.forEach(o=>upsert(o.method,o.path,{summary:o.summary,requiresAuth:o.requiresAuth,deprecated:o.deprecated,documented:true}));return r}
+function importObs(text){let ev;try{ev=JSON.parse(text)}catch{throw new Error("Observations must be a JSON array.")}
+  if(!Array.isArray(ev))throw new Error("Observations must be a JSON array of {method, path, status, count}.");
+  for(const x of ev){if(!x.method||!x.path||!x.status)throw new Error("Each event needs method, path and status.");
+    const m=String(x.method).toUpperCase(),c=Math.max(1,x.count|0||1);const key=m+" "+pathKey(x.path);
+    const e=S.ep.get(key)||upsert(m,x.path.split("?")[0],{});e.observed+=c;S.obsRows++;S.traffic.push({key,status:+x.status,count:c})}
+  return ev.length}
+function discoverRoutes(files){const P=[
+  [/\b(?:app|router|api|server|fastify)\.(get|post|put|patch|delete)\(\s*['"`]([^'"`]+)['"`]/g,m=>[m[1]],m=>m[2]],
+  [/@\w+\.(get|post|put|patch|delete)\(\s*['"]([^'"]+)['"]/g,m=>[m[1]],m=>m[2]],
+  [/@\w+\.route\(\s*['"]([^'"]+)['"](?:[^)]*methods\s*=\s*\[([^\]]+)\])?/g,m=>m[2]?m[2].replace(/['"\s]/g,"").split(","):["get"],m=>m[1]],
+  [/@(Get|Post|Put|Patch|Delete)Mapping\(\s*(?:value\s*=\s*)?\{?\s*"([^"]+)"/g,m=>[m[1]],m=>m[2]]];
+  const found=[];files.split("\n").forEach(line=>{for(const[re,mm,pp]of P){re.lastIndex=0;let m;while((m=re.exec(line))){const p=pp(m);if(!p.startsWith("/"))continue;for(const me of mm(m))found.push({method:me.toUpperCase(),path:p})}}});return found}
+
+/* ---------- analysis logic ---------- */
+function reality(){const items=[...S.ep.values()].map(e=>{const obs=e.observed>0;let c,ev;
+  if(e.documented&&obs&&e.deprecated){c="DEPRECATED_STILL_ACCESSIBLE";ev="Marked deprecated in the spec but "+e.observed+" request(s) were observed."}
+  else if(e.documented&&obs){c="DOCUMENTED_AND_ACTIVE";ev="Documented and "+e.observed+" request(s) observed."}
+  else if(!e.documented&&obs){c="ACTIVE_UNDOCUMENTED";ev=e.observed+" request(s) observed"+(e.inCode?" and a matching code route exists":"")+", but no specification entry exists."}
+  else if(!e.documented&&e.inCode){c="IN_CODE_NOT_DOCUMENTED";ev=S.obsRows?"Route found in code, absent from docs and not seen in the supplied traffic.":"Route found in code and absent from docs. No runtime data supplied."}
+  else if(e.documented&&!S.obsRows){c="DOCUMENTED_NO_RUNTIME_DATA";ev="No runtime observations imported, so activity cannot be assessed."}
+  else if(e.documented){c="DOCUMENTED_NOT_OBSERVED";ev="Documented but not seen in the imported traffic. This does NOT prove it is inactive; the window may be too short."}
+  else{c="CODE_ONLY";ev="Present only in code."}
+  return{e,c,ev,src:[e.documented&&"docs",obs&&"runtime",e.inCode&&"code"].filter(Boolean).join(" + ")}});
+  const counts={};items.forEach(i=>counts[i.c]=(counts[i.c]||0)+1);return{items,counts}}
+const RL={DOCUMENTED_AND_ACTIVE:"Documented and active",ACTIVE_UNDOCUMENTED:"Active but undocumented",DEPRECATED_STILL_ACCESSIBLE:"Deprecated but still accessible",IN_CODE_NOT_DOCUMENTED:"In code, not documented",DOCUMENTED_NOT_OBSERVED:"Documented, not observed (potentially inactive)",DOCUMENTED_NO_RUNTIME_DATA:"Documented, no runtime data",CODE_ONLY:"Code only"};
+function covCell(e,d){if(d==="discovery")return(e.documented||e.observed>0||e.inCode)?"TESTED":"NOT_TESTED";return e.cov[d]||"NOT_TESTED"}
+function coverage(){const eps=[...S.ep.values()];const per=DIMS.map(d=>{const c={TESTED:0,PARTIAL:0,NOT_TESTED:0,NOT_APPLICABLE:0,BLOCKED_CREDENTIALS:0,NOT_TESTABLE:0};eps.forEach(e=>c[covCell(e,d)]++);
+  const ap=eps.length-c.NOT_APPLICABLE;return{d,c,ap,w:ap?Math.round((c.TESTED+.5*c.PARTIAL)/ap*1000)/10:0}});
+  const sec=per.filter(p=>p.d!=="discovery");const overall=sec.length?Math.round(sec.reduce((s,p)=>s+p.w,0)/sec.length*10)/10:0;return{eps,per,overall}}
+const BASE={CRITICAL:9,HIGH:7,MEDIUM:4.5,LOW:2,INFO:.5},EM={VERIFIED:1,DETECTED:.85,NEEDS_MANUAL_REVIEW:.7,SUSPECTED:.6,UNABLE_TO_VERIFY:.5,FALSE_POSITIVE:0};
+function score(f){const e=f.endpointKey?S.ep.get(f.endpointKey):null;const b=BASE[f.severity]||0;
+  const ex=!e?0:e.requiresAuth===false?1:e.requiresAuth===null?.3:0;const sv=e?(e.sensitivity==="HIGH"?1:e.sensitivity==="MEDIUM"?.5:0):0;
+  const rep=Math.min(1,Math.max(0,S.findings.filter(x=>x.category===f.category&&x.status!=="FALSE_POSITIVE").length-1)*.3);const m=EM[f.status]??.5;
+  const s=Math.round(Math.min(10,Math.max(0,(b+ex+sv+rep)*m))*10)/10;const level=s>=8.5?"CRITICAL":s>=6.5?"HIGH":s>=4?"MEDIUM":"LOW";
+  return{s,level,why:`(${b} severity + ${ex} exposure + ${sv} sensitivity + ${rep} repeat) x ${m} evidence factor = ${s}`,prio:level==="CRITICAL"?"P0 fix immediately":level==="HIGH"?"P1 this sprint":level==="MEDIUM"?"P2 plan":"P3 backlog"}}
+function maskH(k,v){return /^(authorization|cookie|set-cookie|x-api-key|proxy-authorization)$/i.test(k)?(v.length>8?v.slice(0,4)+"...[masked]":"[masked]"):v}
+function headerChecks(hdr,status,https,ep){const h={};hdr.split("\n").forEach(l=>{const i=l.indexOf(":");if(i>0)h[l.slice(0,i).trim().toLowerCase()]=l.slice(i+1).trim()});
+  const out=[];const ev=()=>[{note:"Headers pasted by the user. APIShield did not capture them, so authenticity is unverified.",data:Object.entries(h).map(([k,v])=>k+": "+maskH(k,v)).join("\n")||"(none)"}];
+  const add=(title,sev,fp,conf)=>out.push({title,category:"API8:2023 Security Misconfiguration",severity:sev,confidence:conf||"MEDIUM",fp});
+  if(https&&!h["strict-transport-security"])add("Missing Strict-Transport-Security header","LOW",["May be added by a CDN or proxy"]);
+  if(!h["x-content-type-options"])add("Missing X-Content-Type-Options header","LOW",["May be injected by an upstream gateway"]);
+  if(h["access-control-allow-origin"]==="*"){const c=h["access-control-allow-credentials"]==="true";add(c?"Wildcard CORS origin with credentials header":"Wildcard CORS origin",c?"HIGH":"MEDIUM",["Fine for intentionally public, unauthenticated data"])}
+  const b=h["x-powered-by"]||(/\d/.test(h["server"]||"")?h["server"]:"");if(b)add("Technology/version disclosure in response headers","LOW",["Low impact on its own"]);
+  const res=out.map(o=>({...o,id:"F"+(seq++),status:"DETECTED",endpointKey:ep||null,source:"Pasted headers analysis",method:"Header analysis of user-supplied response",evidence:ev(),repro:"Request the endpoint and compare its response headers with the evidence attached.",needsReview:true,sample:false}));
+  if(ep&&status>=200&&status<300&&S.ep.get(ep)&&S.ep.get(ep).requiresAuth===true)res.push({id:"F"+(seq++),title:"Endpoint documented as authenticated returned "+status+" without credentials",category:"API2:2023 Broken Authentication",severity:"HIGH",confidence:"MEDIUM",fp:["The spec may be wrong and the endpoint public by design"],status:"NEEDS_MANUAL_REVIEW",endpointKey:ep,source:"Pasted headers analysis",method:"User-supplied unauthenticated response status",evidence:ev(),repro:"Send the request without credentials and inspect the body manually.",needsReview:true,sample:false});
+  return res}
+function analyzeJwt(t){const p=t.trim().split(".");if(p.length!==3)throw new Error("Not a JWT (expected 3 dot-separated parts).");
+  const d=s=>JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g,"+").replace(/_/g,"/")))));let H,P;try{H=d(p[0]);P=d(p[1])}catch{throw new Error("Header or payload is not valid base64url JSON.")}
+  const f=[],now=Math.floor(Date.now()/1000);
+  if(String(H.alg).toLowerCase()==="none")f.push(["CRITICAL","alg=none","Unsigned tokens must be rejected by the server."]);
+  if(/^HS/i.test(H.alg))f.push(["INFO","Symmetric algorithm","HMAC secrets must be long and random. Verify offline."]);
+  if(!P.exp)f.push(["HIGH","No exp claim","The token never expires."]);else{const life=P.exp-(P.iat||now);if(life>86400)f.push(["MEDIUM","Long lifetime","About "+Math.round(life/3600)+" hours."]);if(P.exp<now)f.push(["INFO","Already expired","Expired "+new Date(P.exp*1000).toISOString()])}
+  if(!P.iss)f.push(["LOW","No iss claim","Issuer is not asserted."]);if(!P.aud)f.push(["LOW","No aud claim","Audience is not asserted."]);
+  const sk=Object.keys(P).filter(k=>/(password|secret|ssn|card)/i.test(k));if(sk.length)f.push(["HIGH","Sensitive claims in payload",sk.join(", ")]);
+  return{H,claims:Object.keys(P),f}}
+const T=(o)=>Object.prototype.toString.call(o)==="[object Null]"?"null":Array.isArray(o)?"array":typeof o;
+function validateTP(spec,r){const o=[];const obj=r&&typeof r==="object"?r:{};const props=(spec.schema&&spec.schema.properties)||{};
+  for(const f of(spec.schema&&spec.schema.required)||[]){const ok=f in obj&&obj[f]!=null;o.push([`Required field "${f}"`,ok?"PASS":"FAIL",ok?"present":"missing or null"])}
+  for(const[f,def]of Object.entries(props)){if(!(f in obj))continue;const t=T(obj[f]);o.push([`Type of "${f}"`,def.type===t?"PASS":"FAIL",def.type===t?t:`expected ${def.type}, got ${t}`])}
+  if(Object.keys(props).length){const x=Object.keys(obj).filter(k=>!(k in props));o.push(["Unexpected fields",x.length?"FAIL":"PASS",x.length?"undeclared: "+x.join(", "):"none"])}
+  if(spec.statusField){const s=obj[spec.statusField];if(spec.allowedStatuses)o.push(["Status is a known value",spec.allowedStatuses.includes(s)?"PASS":"FAIL","status="+JSON.stringify(s)]);
+    if(spec.successStatuses){const ok=spec.successStatuses.includes(s);o.push(["Status indicates success",ok?"PASS":"FAIL",ok?"success status":"status="+JSON.stringify(s)+" must NOT mark the order as paid"])}}
+  else o.push(["Transaction status validation","SKIPPED","No statusField configured"]);
+  if(spec.amountField&&spec.expected&&spec.expected.amount!==undefined){const a=obj[spec.amountField];o.push(["Amount equals expected amount",typeof a==="number"&&Math.abs(a-spec.expected.amount)<1e-9?"PASS":"FAIL","got "+JSON.stringify(a)+", expected "+spec.expected.amount])}
+  else o.push(["Amount validation","SKIPPED","No amountField / expected amount configured"]);
+  if(spec.currencyField&&spec.expected&&spec.expected.currency)o.push(["Currency equals expected currency",obj[spec.currencyField]===spec.expected.currency?"PASS":"FAIL","got "+JSON.stringify(obj[spec.currencyField])]);
+  return o}
+
+/* ---------- sample data ---------- */
+const SAMPLE_SPEC=JSON.stringify({openapi:"3.0.3",info:{title:"Demo Shop API",version:"1.0.0"},security:[{bearerAuth:[]}],paths:{
+ "/api/products":{get:{summary:"List products",security:[]}},"/api/users/{id}":{get:{summary:"Get a user"}},"/api/orders":{get:{summary:"List my orders"}},
+ "/api/admin/users":{get:{summary:"Admin user list"}},"/api/payments/confirm":{post:{summary:"Confirm payment"}},"/api/v0/legacy-export":{get:{summary:"Old export",deprecated:true}}}},null,2);
+const SAMPLE_OBS=JSON.stringify([{method:"GET",path:"/api/products",status:200,count:540},{method:"GET",path:"/api/users/17",status:200,count:120},{method:"GET",path:"/api/users/18",status:403,count:4},{method:"GET",path:"/api/v0/legacy-export",status:200,count:9},{method:"GET",path:"/api/internal/debug",status:200,count:3}],null,2);
+const SAMPLE_CODE=`app.get('/api/products', listProducts)\napp.get('/api/users/:id', getUser)\napp.get('/api/admin/users', requireAdmin, listUsers)\napp.get('/api/internal/debug', debugDump)`;
+function loadSample(){X=newX();S={ep:new Map(),obsRows:0,traffic:[],findings:[],tasks:[],targets:[],deps:[],sample:true};
+  importSpec(SAMPLE_SPEC);importObs(SAMPLE_OBS);discoverRoutes(SAMPLE_CODE).forEach(r=>upsert(r.method,r.path,{inCode:true}));
+  const mk=(title,cat,sev,st,conf,key,ev,fp,repro)=>({id:"F"+(seq++),title,category:cat,severity:sev,status:st,confidence:conf,endpointKey:key,source:"SAMPLE DATA",method:"Illustrative example",evidence:ev,fp,repro,needsReview:st!=="VERIFIED",sample:true});
+  S.findings=[
+   mk("Endpoint documented as authenticated returned 200 without credentials","API2:2023 Broken Authentication","HIGH","NEEDS_MANUAL_REVIEW","MEDIUM","GET /api/orders",[{note:"Illustrative evidence (sample)",data:"GET /api/orders\n(no Authorization header)\n\nHTTP/1.1 200 OK\ncontent-type: application/json"}],["The spec may be wrong and the endpoint public by design"],"Send the request with no credentials and inspect the body."),
+   mk("Missing X-Content-Type-Options header","API8:2023 Security Misconfiguration","LOW","DETECTED","MEDIUM","GET /api/products",[{note:"Illustrative evidence (sample)",data:"HTTP/1.1 200 OK\nserver: express\ncontent-type: application/json"}],["May be injected by an upstream gateway"],"Compare response headers with the evidence."),
+   mk("Possible broken access control: non-admin reached an admin-like path","API5:2023 Broken Function Level Authorization","HIGH","SUSPECTED","LOW","GET /api/admin/users",[{note:"Illustrative evidence (sample)",data:"GET /api/admin/users as USER:alice-test -> 200"}],["The endpoint may be intentionally available to this role"],"Repeat as each identity and compare.")];
+  const e=S.ep.get("GET /api/products");if(e){e.cov.sensitiveData="PARTIAL"}
+  const o=S.ep.get("GET /api/orders");if(o){o.cov.authentication="PARTIAL"}}
+
+/* ---------- navigation ---------- */
+const NAV=[["dashboard","Dashboard","live"],["inventory","API Discovery & Inventory","live"],["analysis","AI Security Analysis","live"],["monitoring","Threat Monitoring & Protection","live"],["report","Smart Security Report","live"],["settings","Settings","live"]];
+function buildNav(cur){$("#nav").innerHTML=NAV.map(n=>`<a class="nav ${n[0]===cur?"on":""}" href="#${n[0]}"><span class="dot ${n[2]}"></span><span class="t">${esc(n[1])}</span>${n[2]!=="live"?`<span class="small muted">${n[2]}</span>`:""}</a>`).join("")}
+
+/* ---------- ui fragments ---------- */
+const head=(t,s)=>`<h1>${esc(t)}</h1><p class="sub">${s||""}</p>`;
+const note=(k,h)=>`<div class="note ${k}">${h}</div>`;
+const sevB=s=>`<span class="badge s-${s}">${s}</span>`;
+const stB=s=>`<span class="badge t-${s}">${String(s).replace(/_/g," ")}</span>`;
+const tbl=(cols,rows)=>`<div class="tw"><table><thead><tr>${cols.map(c=>`<th>${c}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+const empty=t=>`<div class="card muted" style="text-align:center">${t}</div>`;
+const msg=()=>{const m=ui.msg;ui.msg=null;return m?note(m.k,esc(m.t)):""};
+const epLabel=k=>k?`<span class="mono">${esc(k)}</span>`:"-";
+const sampleNote=()=>S.sample?note("info","Showing the <b>sample project</b>. Findings marked SAMPLE are illustrative, not real scan results. Use “Clear all data” to start empty."):"";
+
+/* ---------- views ---------- */
+const V={};
+V.dashboard=()=>{const eps=[...S.ep.values()],cv=coverage(),F=S.findings,rl=reality();
+  const sev={CRITICAL:0,HIGH:0,MEDIUM:0,LOW:0,INFO:0},st={};F.forEach(f=>{sev[f.severity]++;st[f.status]=(st[f.status]||0)+1});
+  const ver=st.VERIFIED||0,unv=F.length-ver-(st.FALSE_POSITIVE||0);
+  const untested=eps.filter(e=>DIMS.slice(1).every(d=>covCell(e,d)==="NOT_TESTED")).length;
+  const mx=Math.max(1,...Object.values(sev));const col={CRITICAL:"var(--crit)",HIGH:"var(--high)",MEDIUM:"var(--med)",LOW:"var(--low)",INFO:"var(--muted)"};
+  const stat=(k,v,h)=>`<div class="card stat"><div class="k">${k}</div><div class="v">${v}</div><div class="h">${h||""}</div></div>`;
+  const stc={VERIFIED:"var(--ok)",DETECTED:"var(--low)",SUSPECTED:"var(--med)",NEEDS_MANUAL_REVIEW:"#b794f6",UNABLE_TO_VERIFY:"var(--muted)",FALSE_POSITIVE:"var(--line)"};
+  return head("Dashboard","Everything here is computed in your browser from the data you import. Nothing is estimated or simulated.")+sampleNote()+
+  (eps.length?"":note("info","No endpoints yet. Open <a href='#discovery'>API Discovery</a>, or choose “Load sample project” above."))+
+  `<div class="grid">${stat("Discovered endpoints",eps.length)}${stat("Undocumented but active",rl.counts.ACTIVE_UNDOCUMENTED||0,"Seen in traffic, not in the spec")}${stat("Deprecated but accessible",rl.counts.DEPRECATED_STILL_ACCESSIBLE||0)}${stat("Security coverage",cv.overall+"%","Weighted. Scan completion is not coverage")}
+  ${stat("Untested endpoints",untested,"No security check recorded")}${stat("Verified findings",ver)}${stat("Unverified findings",unv,"Detected, suspected or needs review")}${stat("Open remediation tasks",S.tasks.filter(t=>t.status!=="VERIFIED_FIXED").length)}</div>
+  <div class="grid2" style="margin-top:14px"><div class="card"><b>Findings by severity</b><div class="bars" style="margin-top:10px">${Object.entries(sev).map(([k,v])=>`<div class="bar-r"><span>${k}</span><span><i style="width:${v/mx*100}%;background:${col[k]};min-width:${v?4:0}px"></i></span><span class="mono">${v}</span></div>`).join("")}</div></div>
+  <div class="card"><b>Validation status</b>${F.length?`<div class="stack" style="margin:12px 0 8px">${Object.entries(st).map(([k,v])=>`<i title="${k}: ${v}" style="width:${v/F.length*100}%;background:${stc[k]}"></i>`).join("")}</div><div class="row small">${Object.entries(st).map(([k,v])=>`<span><span style="color:${stc[k]}">&#9632;</span> ${k.replace(/_/g," ")} ${v}</span>`).join("")}</div>`:`<p class="muted">No findings yet.</p>`}</div></div>
+  <p class="small muted" style="margin-top:14px">Next: <a href="#business-logic">Business Logic</a>, <a href="#verification">Fix Verification</a>, <a href="#debt">Security Debt</a> and <a href="#compliance">Compliance</a> use this same data.</p>`};
+
+function apiTable(){const q=ui.q.toLowerCase();const rows=[...S.ep.values()].filter(e=>(!q||e.path.toLowerCase().includes(q)||e.summary.toLowerCase().includes(q))&&(!ui.method||e.method===ui.method)&&(!ui.dep||e.deprecated)&&(!ui.auth||(ui.auth==="public"?e.requiresAuth===false:e.requiresAuth===true))).sort((a,b)=>a.path.localeCompare(b.path));
+  if(!rows.length)return empty("No endpoints match. Import a specification under API Discovery.");
+  return tbl(["Method","Path","Exposure","Sources","Sensitivity","Observed",""],rows.map(e=>`<tr><td class="mono" style="color:var(--cyan)">${e.method}</td><td><div class="mono">${esc(e.path)}</div><div class="small muted">${esc(e.summary)}</div></td><td>${e.requiresAuth===false?"Public":e.requiresAuth===true?"Auth required":"Unknown"}${e.deprecated?` <span class="badge s-MEDIUM">deprecated</span>`:""}</td><td class="small">${[e.documented&&"docs",e.observed>0&&"runtime",e.inCode&&"code"].filter(Boolean).join(" + ")}</td><td class="small">${e.sensitivity}</td><td>${e.observed}</td><td><button class="btn g small" data-act="togDep" data-arg="${esc(e.key)}">${e.deprecated?"Un-deprecate":"Mark deprecated"}</button></td></tr>`))}
+V.apis=()=>head("API Management","Inventory of every endpoint known from documentation, runtime traffic and code.")+sampleNote()+
+  `<div class="row" style="margin-bottom:12px"><input type="search" id="q" placeholder="Search path or summary" value="${esc(ui.q)}" style="width:250px"><select id="fm"><option value="">All methods</option>${["GET","POST","PUT","PATCH","DELETE"].map(m=>`<option ${ui.method===m?"selected":""}>${m}</option>`).join("")}</select><select id="fa"><option value="">Any auth</option><option value="public" ${ui.auth==="public"?"selected":""}>Public</option><option value="private" ${ui.auth==="private"?"selected":""}>Auth required</option></select><label class="small"><input type="checkbox" id="fd" ${ui.dep?"checked":""}> Deprecated only</label></div><div id="tbl">${apiTable()}</div>`;
+
+V.discovery=()=>head("API Discovery","Bring in what is documented, what is actually running, and what is in your code. The Reality Checker reconciles all three.")+msg()+
+  `<div class="grid2"><div class="card fx"><b>1. Documentation</b><span class="small muted">OpenAPI 3, Swagger 2 or Postman collection as JSON.</span><textarea id="spec" rows="9" placeholder="Paste a specification"></textarea><div class="row"><button class="btn" data-act="doSpec">Import specification</button><button class="btn g" data-act="fill" data-arg="spec">Insert example</button></div></div>
+  <div class="card fx"><b>2. Runtime observations</b><span class="small muted">Authorized log summaries you export yourself. Imported data, not live monitoring.</span><textarea id="obs" rows="9" placeholder='[{"method":"GET","path":"/api/x","status":200,"count":5}]'></textarea><div class="row"><button class="btn" data-act="doObs">Import observations</button><button class="btn g" data-act="fill" data-arg="obs">Insert example</button></div></div>
+  <div class="card fx"><b>3. Source code routes</b><span class="small muted">Express, Flask, FastAPI or Spring snippets. Read as text, never executed. Mount prefixes are not resolved.</span><textarea id="code" rows="9" placeholder="app.get('/api/items', handler)"></textarea><div class="row"><button class="btn" data-act="doCode">Discover routes</button><button class="btn g" data-act="fill" data-arg="code">Insert example</button></div></div></div>`;
+
+V.reality=()=>{const r=reality();const f=ui.rf;const items=r.items.filter(i=>!f||i.c===f);const tone={ACTIVE_UNDOCUMENTED:"var(--crit)",DEPRECATED_STILL_ACCESSIBLE:"var(--high)",IN_CODE_NOT_DOCUMENTED:"var(--med)",DOCUMENTED_AND_ACTIVE:"var(--ok)"};
+  return head("Live API Reality Checker","Compares documentation, imported runtime traffic and code routes. An endpoint missing from traffic is never declared inactive on that evidence alone.")+sampleNote()+
+  (S.obsRows?"":note("warn","No runtime observations imported, so activity-based classifications cannot be assessed yet."))+
+  (r.items.length?`<div class="grid" style="margin-bottom:14px">${Object.entries(r.counts).map(([k,v])=>`<button class="card stat" style="text-align:left;cursor:pointer;${f===k?"border-color:var(--cyan)":""}" data-act="rf" data-arg="${k}"><div class="k">${RL[k]}</div><div class="v">${v}</div></button>`).join("")}</div>`+
+  tbl(["Endpoint","Classification","Sources","Detected","Evidence"],items.map(i=>`<tr><td class="mono">${i.e.method} ${esc(i.e.path)}</td><td style="color:${tone[i.c]||"inherit"}">${RL[i.c]}</td><td class="small">${i.src}</td><td class="small">${new Date().toLocaleDateString()}</td><td class="small muted">${esc(i.ev)}</td></tr>`)):empty("Nothing to reconcile yet."))};
+
+V.scanner=()=>head("Vulnerability Scanner","This static demo cannot send requests to targets. Instead, paste response headers you captured yourself and APIShield analyses them. The full app adds read-only probing of allowlisted targets.")+sampleNote()+msg()+
+  note("info","Implemented checks: HSTS, X-Content-Type-Options, wildcard CORS, version disclosure, and unauthenticated access to endpoints documented as authenticated. Injection, BOLA and active ZAP scanning are not run.")+
+  `<div class="card fx" style="margin-bottom:16px"><b>Analyse pasted response headers</b><div class="row"><select id="hep"><option value="">No specific endpoint</option>${[...S.ep.keys()].sort().map(k=>`<option ${ui.hepSel===k?"selected":""}>${esc(k)}</option>`).join("")}</select><select id="hsch"><option value="https">https</option><option value="http">http</option></select><input type="number" id="hst" placeholder="Status (e.g. 200)" style="width:150px"></div>
+  <textarea id="hdr" rows="6" placeholder="strict-transport-security: max-age=63072000&#10;server: nginx/1.18.0&#10;access-control-allow-origin: *"></textarea><div class="row"><button class="btn" data-act="doHdr">Analyse headers</button></div></div>`+
+  `<h2>Findings</h2>`+(S.findings.length?tbl(["Severity","Finding","Endpoint","Status","Confidence","Source"],S.findings.flatMap(f=>{const o=ui.open.has(f.id);
+   const r=`<tr class="click" data-act="togF" data-arg="${f.id}"><td>${sevB(f.severity)}</td><td>${esc(f.title)}<div class="small muted">${esc(f.category)}</div></td><td>${epLabel(f.endpointKey)}</td><td>${stB(f.status)}</td><td class="small">${f.confidence}</td><td class="small">${esc(f.source)}</td></tr>`;
+   if(!o)return[r];return[r,`<tr><td colspan="6" style="background:var(--bg)"><div class="fx small"><div><b>Detection:</b> ${esc(f.method)}</div><div><b>Reproduction:</b> ${esc(f.repro)}</div><div><b>False-positive indicators:</b> ${esc(f.fp.join("; "))}</div><div><b>Human review required:</b> ${f.needsReview?"yes":"no"}${f.reviewNote?" - note: "+esc(f.reviewNote):""}</div>${f.evidence.map(e=>`<div>${esc(e.note)}<pre class="ev">${esc(e.data)}</pre></div>`).join("")}
+   <div class="row"><input type="text" id="rn-${f.id}" placeholder="Reviewer note (required for verified / false positive)" style="width:320px">${["VERIFIED","FALSE_POSITIVE","NEEDS_MANUAL_REVIEW","UNABLE_TO_VERIFY"].map(s=>`<button class="btn g small" data-act="setSt" data-arg="${f.id}|${s}">${s.replace(/_/g," ")}</button>`).join("")}<button class="btn small" data-act="mkTask" data-arg="${f.id}">Create remediation task</button></div></div></td></tr>`]})):empty("No findings. A clean result only means these specific checks found nothing. See Security Coverage for what was not tested."));
+
+V["auth-testing"]=()=>head("Authentication Testing","Currently: static JWT configuration analysis in your browser. Live tests (expiry enforcement, refresh handling, revocation, sessions) are not implemented.")+
+  note("warn","The token is decoded locally and never leaves this page. Paste only tokens from test accounts. The signature is not verified.")+
+  `<div class="card fx" style="max-width:760px"><textarea id="jwt" rows="4" placeholder="eyJhbGciOi..."></textarea><div class="row"><button class="btn" data-act="doJwt">Analyze JWT</button><button class="btn g" data-act="jwtEx">Insert example (alg none, no exp)</button></div></div>`+
+  (ui.jwtOut?(ui.jwtOut.err?`<div style="margin-top:12px">${note("err",esc(ui.jwtOut.err))}</div>`:`<div class="card fx" style="margin-top:12px;max-width:760px"><div class="mono">header: ${esc(JSON.stringify(ui.jwtOut.H))}</div><div class="mono">claims: ${esc(ui.jwtOut.claims.join(", "))}</div>${ui.jwtOut.f.length?ui.jwtOut.f.map(x=>`<div>${sevB(x[0])} <b>${esc(x[1])}</b> - ${esc(x[2])}</div>`).join(""):note("ok","No configuration weaknesses found in the token itself.")}<div class="small muted">Static decode only. Signature validity and revocation need live testing.</div></div>`):"");
+
+V.authz=()=>{const ids=["GUEST","USER","EMPLOYEE","ADMIN"];
+  const S1=[["GET /api/products",[200,200,200,200]],["GET /api/orders",[200,200,200,200]],["GET /api/admin/users",[401,200,403,200]],["GET /api/v0/legacy-export",[401,200,200,200]]];
+  const rows=S1.filter(r=>S.ep.has(r[0]));
+  return head("Authorization Testing","Multi-identity comparison: the same read-only request is sent as a guest and as each controlled test identity, then observed access is compared.")+
+  note("warn","The full app runs this against your allowlisted staging or local target using test accounts. This static demo cannot send requests, so the matrix below is a <b>SAMPLE</b> that shows the output format, not a real test.")+
+  (rows.length?tbl(["Endpoint",...ids],rows.map(([k,v])=>{const e=S.ep.get(k);return`<tr><td class="mono">${esc(k)}</td>${v.map((s,i)=>{const ok=s>=200&&s<300;const fl=(ids[i]==="GUEST"&&ok&&e.requiresAuth===true)||(ids[i]!=="ADMIN"&&ok&&/admin/i.test(e.path));return`<td><span class="cell t-${ok?"VERIFIED":"NOT_APPLICABLE"}" style="${fl?"border-color:var(--crit)":""}">${ok?"ALLOWED":"DENIED"} ${s}${fl?" &#9873;":""}</span></td>`}).join("")}</tr>`}))+`<p class="small muted">&#9873; = flagged as a suspected lead needing manual review. ALLOWED/DENIED shows what the server did, not whether the policy is correct.</p>`:empty("Load the sample project to see the sample matrix."))};
+
+V.traffic=()=>{const m=new Map();S.traffic.forEach(t=>{const e=m.get(t.key)||{total:0,st:{}};e.total+=t.count;e.st[t.status]=(e.st[t.status]||0)+t.count;m.set(t.key,e)});
+  const rows=[...m.entries()].sort((a,b)=>b[1].total-a[1].total);
+  return head("API Traffic Intelligence","Summary of imported, authorized log data. Anomaly detection and live telemetry are not implemented.")+note("info","Imported logs only. This is not real-time monitoring.")+
+  (rows.length?tbl(["Endpoint","Requests","Status codes","Error rate"],rows.map(([k,e])=>{const er=Object.entries(e.st).filter(([s])=>+s>=400).reduce((a,[,c])=>a+c,0)/e.total*100;return`<tr><td class="mono">${esc(k)}</td><td>${e.total}</td><td class="small">${Object.entries(e.st).map(([s,c])=>s+" x"+c).join("  ")}</td><td style="${er>20?"color:var(--high)":""}">${er.toFixed(1)}%</td></tr>`})):empty("No traffic imported. Add observations under API Discovery."))};
+
+V.surface=()=>{const eps=[...S.ep.values()].sort((a,b)=>a.path.localeCompare(b.path)).slice(0,40);if(!eps.length)return head("Attack Surface Map")+empty("No endpoints yet.");
+  const H=Math.max(300,eps.length*28+60),aY={pub:H*.22,priv:H*.5,unk:H*.78};const ay=e=>e.requiresAuth===false?aY.pub:e.requiresAuth===true?aY.priv:aY.unk;
+  let sv=`<svg viewBox="0 0 960 ${H}" width="960" height="${H}" role="img" aria-label="Attack surface graph">`;
+  const ep=eps.map((e,i)=>({e,y:40+i*28}));const by=H/2;
+  ep.forEach(({e,y})=>{const risky=e.requiresAuth===false&&e.sensitivity==="HIGH";sv+=`<path d="M170 ${ay(e)} C240 ${ay(e)},230 ${y},300 ${y}" fill="none" stroke="${risky?"var(--crit)":"var(--line)"}" stroke-width="${risky?2:1}"/><path d="M560 ${y} C640 ${y},650 ${by},720 ${by}" fill="none" stroke="var(--line)"/>`});
+  [["No auth required",aY.pub,"var(--high)"],["Auth required",aY.priv,"var(--blue)"],["Auth unknown",aY.unk,"var(--muted)"]].forEach(([t,y,c])=>sv+=`<rect x="20" y="${y-15}" width="150" height="30" rx="5" fill="var(--panel2)" stroke="${c}"/><text x="32" y="${y+4}">${t}</text>`);
+  ep.forEach(({e,y})=>{const c=e.requiresAuth===false?"var(--high)":e.deprecated?"var(--med)":"var(--line)";sv+=`<g data-act="node" data-arg="${esc(e.key)}" style="cursor:pointer"><rect x="300" y="${y-11}" width="260" height="22" rx="4" fill="var(--bg)" stroke="${c}"/><text x="308" y="${y+4}">${esc((e.method+" "+e.path).slice(0,36))}${e.documented?"":" *"}</text></g>`});
+  sv+=`<rect x="720" y="${by-18}" width="150" height="36" rx="6" fill="var(--panel2)" stroke="var(--cyan)"/><text x="740" y="${by+4}">API backend</text>`;
+  S.deps.forEach((d,i)=>{const y=by+70+i*46;sv+=`<path d="M795 ${by+18} L795 ${y-16}" stroke="#b794f6"/><rect x="720" y="${y-16}" width="150" height="32" rx="6" fill="var(--bg)" stroke="#b794f6"/><text x="732" y="${y+4}">${esc(d.slice(0,18))}</text>`});sv+="</svg>";
+  const n=ui.node?S.ep.get(ui.node):null;
+  return head("Attack Surface Map","Endpoints grouped by authentication requirement and connected to the backend and any third-party services you declare.")+
+  note("info","Orange border = public endpoint, amber = deprecated, red edge = public endpoint with inferred high-sensitivity data (heuristic from the path name). * = undocumented. Dependency edges appear only for dependencies you declare under Third-Party API Trust.")+sampleNote()+`<div class="svgw">${sv}</div>`+
+  (n?`<div class="card" style="margin-top:12px"><dl class="kv"><dt>Endpoint</dt><dd class="mono">${n.method} ${esc(n.path)}</dd><dt>Exposure</dt><dd>${n.requiresAuth===false?"Public":n.requiresAuth===true?"Auth required":"Unknown"}</dd><dt>Sensitivity</dt><dd>${n.sensitivity} (inferred)</dd><dt>Sources</dt><dd>${[n.documented&&"docs",n.observed&&"runtime",n.inCode&&"code"].filter(Boolean).join(" + ")}</dd></dl></div>`:"")};
+
+const TP_SPEC=`{\n  "schema": {\n    "required": ["id", "status", "amount", "currency"],\n    "properties": { "id": {"type":"string"}, "status": {"type":"string"}, "amount": {"type":"number"}, "currency": {"type":"string"} }\n  },\n  "statusField": "status",\n  "allowedStatuses": ["succeeded", "pending", "failed"],\n  "successStatuses": ["succeeded"],\n  "amountField": "amount",\n  "currencyField": "currency",\n  "expected": { "amount": 499, "currency": "INR" }\n}`;
+const TP_RESP=`{ "id": "txn_mock_1", "status": "pending", "amount": 1, "currency": "INR", "debug": true }`;
+V["third-party"]=()=>head("Third-Party API Trust","Checks what your application should verify before trusting an external provider's response, for example before marking an order paid.")+
+  note("info","Mock mode: paste a mocked or sandbox response. Nothing is sent to any provider and no payment is initiated. Whether <i>your</i> app performs these checks must still be confirmed in its code or by replaying this response in a test environment.")+
+  `<div class="grid2"><div class="card fx"><b>Expected contract</b><textarea id="tps" rows="12">${esc(TP_SPEC)}</textarea><b>Mocked provider response</b><textarea id="tpr" rows="3">${esc(TP_RESP)}</textarea><div class="row"><button class="btn" data-act="doTp">Validate response</button></div></div>
+  <div class="fx">${ui.tpOut?(ui.tpOut.err?note("err",esc(ui.tpOut.err)):`<div class="card fx"><b>${ui.tpOut.o.filter(x=>x[1]==="FAIL").length?ui.tpOut.o.filter(x=>x[1]==="FAIL").length+" check(s) failed: an app accepting this response would be trusting it unsafely.":"All configured checks passed."}</b>${ui.tpOut.o.map(x=>`<div class="small"><span style="color:${x[1]==="PASS"?"var(--ok)":x[1]==="FAIL"?"var(--crit)":"var(--muted)"}">${x[1]}</span> ${esc(x[0])} <span class="muted">(${esc(x[2])})</span></div>`).join("")}</div>`):""}
+  <div class="card fx"><b>Declared external dependencies</b><div class="row"><input type="text" id="dep" placeholder="e.g. Razorpay"><button class="btn g" data-act="addDep">Add</button></div>${S.deps.map(d=>`<div class="small">${esc(d)}</div>`).join("")||`<span class="small muted">None declared.</span>`}</div></div></div>`;
+
+V.coverage=()=>{const c=coverage();const SH={TESTED:"&#10003;",PARTIAL:"&#9680;",NOT_TESTED:"&#10005;",NOT_APPLICABLE:"n/a",BLOCKED_CREDENTIALS:"lock",NOT_TESTABLE:"?"};
+  return head("Security Coverage","What was actually tested, per endpoint and per security dimension.")+sampleNote()+
+  note("warn","A completed scan does not mean complete security coverage. Only checks shown as TESTED or PARTIAL were exercised.")+
+  `<div class="card" style="margin-bottom:14px"><div class="small muted">OVERALL SECURITY COVERAGE</div><div style="font-size:38px;font-weight:600">${c.overall}%</div><div class="small muted">Per dimension: weighted % = (TESTED + 0.5 x PARTIAL) / applicable endpoints. Overall is the mean of the 8 security dimensions (discovery excluded). Unrecorded checks count as NOT_TESTED.</div></div>`+
+  tbl(["Dimension","Tested","Partial","Not tested","Blocked / not testable","Not applicable","Weighted"],c.per.map(p=>`<tr><td>${p.d}</td><td>${p.c.TESTED}</td><td>${p.c.PARTIAL}</td><td>${p.c.NOT_TESTED}</td><td>${p.c.BLOCKED_CREDENTIALS+p.c.NOT_TESTABLE}</td><td>${p.c.NOT_APPLICABLE}</td><td><b>${p.w}%</b></td></tr>`))+
+  (c.eps.length?`<h2>Endpoint matrix</h2><p class="small muted">Click a dimension cell that is untested to mark it not applicable, blocked by missing credentials or not testable. TESTED and PARTIAL only come from real tests.</p>`+
+  tbl(["Endpoint",...DIMS],c.eps.sort((a,b)=>a.path.localeCompare(b.path)).map(e=>`<tr><td class="mono">${e.method} ${esc(e.path)}</td>${DIMS.map(d=>{const s=covCell(e,d);const man=d!=="discovery"&&["NOT_TESTED","NOT_APPLICABLE","BLOCKED_CREDENTIALS","NOT_TESTABLE"].includes(s);return`<td style="text-align:center"><span class="cell t-${s} ${man?"m":""}" title="${s}" ${man?`data-act="cyc" data-arg="${esc(e.key)}|${d}"`:""}>${SH[s]}</span></td>`}).join("")}</tr>`)):"")};
+
+V.analyst=()=>{const f=S.findings.find(x=>x.id===ui.aiSel)||S.findings[0];
+  return head("AI Security Analyst","In the full app, Gemini explains stored findings using only their real evidence. It cannot create findings or confirm vulnerabilities.")+
+  note("warn","This static demo has no backend, so no AI call is made and no API key exists here. Below is the exact grounded context the full app would send, so you can check what the model would and would not see.")+
+  (!f?empty("No findings yet."):`<div class="card fx" style="max-width:860px"><select id="aisel">${S.findings.map(x=>`<option value="${x.id}" ${x.id===f.id?"selected":""}>[${x.severity}] ${esc(x.title)}</option>`).join("")}</select>
+  <b>System rules</b><pre class="ev">Use ONLY the finding and evidence provided. Do not invent vulnerabilities, endpoints or evidence.
+Never state a vulnerability is confirmed unless the supplied status is VERIFIED.
+If evidence is thin, say what additional evidence or manual review is needed.</pre><b>Context (real stored data, secrets masked)</b>
+  <textarea id="aictx" rows="12" readonly>${esc(JSON.stringify({title:f.title,category:f.category,severity:f.severity,status:f.status,confidence:f.confidence,detectionMethod:f.method,falsePositiveHints:f.fp,endpoint:f.endpointKey,evidence:f.evidence.map(e=>({note:e.note,data:e.data}))},null,2))}</textarea><div class="row"><button class="btn g" data-act="copy" data-arg="aictx">Copy context</button></div></div>`)};
+
+V.risk=()=>{const r=S.findings.filter(f=>f.status!=="FALSE_POSITIVE").map(f=>({f,...score(f)})).sort((a,b)=>b.s-a.s);
+  return head("Risk Intelligence","Transparent heuristic: severity + exposure + data sensitivity + repeats, scaled by evidence quality. Scores prioritise work. They do not predict exploitation.")+sampleNote()+
+  (r.length?tbl(["Score","Level","Finding","Endpoint","Evidence","Priority","Why"],r.map(x=>`<tr><td style="font-size:18px;font-weight:600">${x.s}</td><td>${sevB(x.level)}</td><td>${esc(x.f.title)}</td><td>${epLabel(x.f.endpointKey)}</td><td>${stB(x.f.status)}<div class="small muted">${x.f.status==="VERIFIED"?"Verified evidence":"Unverified: a lead, not a confirmed vulnerability"}</div></td><td class="small">${x.prio}</td><td class="small muted">${esc(x.why)}</td></tr>`)):empty("No findings to prioritise."))};
+
+V.remediation=()=>head("Remediation Center","Track fixes for confirmed and suspected findings. APIShield never changes your code.")+msg()+
+  note("info","A task can only be set to “fix attempted” here. “Verified fixed” is reserved for the Fix Verification module, which checks retest evidence under <a href='#verification'>Fix Verification</a>.")+
+  (S.tasks.length?tbl(["Finding","Severity","Status","Created"],S.tasks.map(t=>{const f=S.findings.find(x=>x.id===t.fid);return`<tr><td>${esc(f?f.title:"(removed)")}</td><td>${f?sevB(f.severity):""}</td><td><select data-act="tkSt" data-arg="${t.id}">${["OPEN","IN_PROGRESS","FIX_ATTEMPTED","REOPENED"].concat(t.status==="VERIFIED_FIXED"?["VERIFIED_FIXED"]:[]).map(s=>`<option ${t.status===s?"selected":""}>${s}</option>`).join("")}</select></td><td class="small">${t.at}</td></tr>`})):empty("No tasks yet. Create one from a finding in the Vulnerability Scanner."));
+
+const privHost=h=>{h=h.toLowerCase().replace(/^\[|\]$/g,"");if(h==="localhost"||h.endsWith(".localhost")||h.endsWith(".internal")||h==="::1")return true;const m=h.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);if(m){const a=+m[1],b=+m[2];return a===10||a===127||a===0||(a===169&&b===254)||(a===172&&b>=16&&b<=31)||(a===192&&b===168)||(a===100&&b>=64&&b<=127)}return false};
+V["safe-scan"]=()=>head("Safe Scan Control","APIShield only tests targets you allowlist. Scans default to passive, read-only probing.")+msg()+
+  note("warn","Only add systems you own or are explicitly authorized to test. This demo validates the entry in your browser but never contacts it. In the full app, private and loopback addresses are rejected unless the target is marked LOCAL on a server configured for demos, and intrusive tests are never allowed on PRODUCTION.")+
+  `<div class="card fx" style="max-width:720px;margin-bottom:14px"><div class="row"><input type="text" id="turl" placeholder="https://staging-api.example.com" style="flex:1;min-width:220px"><select id="tenv"><option>LOCAL</option><option selected>STAGING</option><option>PRODUCTION</option></select></div><label class="small"><input type="checkbox" id="town"> I own this system or have written authorization to security-test it.</label><div class="row"><button class="btn" data-act="addTarget">Add to allowlist</button></div></div>`+
+  (S.targets.length?tbl(["Target","Environment","Active scans"],S.targets.map(t=>`<tr><td class="mono">${esc(t.url)}</td><td>${t.env}</td><td class="small">${t.env==="PRODUCTION"?"Never allowed":"Needs explicit approval and a configured ZAP"}</td></tr>`)):empty("No authorized targets."))+
+  `<h2>Controls enforced before every scan in the full app</h2>`+tbl(["Control","Behaviour"],[["Authorized target","Scan refused unless the target is allowlisted with ownership confirmed"],["Default mode","Passive: read-only GET requests to documented, parameter-free endpoints"],["Active scans","Explicit confirmation, never on PRODUCTION, blocked if ZAP is not configured"],["Limits","Max 200 requests, per-request timeout, wall-clock ceiling"],["Exclusions","Path prefixes you list are skipped"],["Emergency stop","Checked before each request"],["Logging","Every scan action is written to an activity log and the audit log"]].map(r=>`<tr><td>${r[0]}</td><td class="small">${r[1]}</td></tr>`));
+
+V.reports=()=>{const cv=coverage(),F=S.findings,rl=reality(),ver=F.filter(f=>f.status==="VERIFIED").length;
+  const q=s=>`"${String(s).replace(/"/g,'""').replace(/^([=+\-@])/,"'$1")}"`;
+  const csv=["id,title,severity,status,confidence,category,endpoint,source"].concat(F.map(f=>[f.id,f.title,f.severity,f.status,f.confidence,f.category,f.endpointKey||"",f.source].map(q).join(","))).join("\n");
+  return head("Reports","An executive summary built from the stored results, and CSV you can copy. The static demo cannot save files, so PDF export is part of the full app.")+sampleNote()+
+  `<div class="card fx" style="max-width:820px"><b>Executive summary</b><div>Endpoints: ${cv.eps.length}. Active but undocumented: ${rl.counts.ACTIVE_UNDOCUMENTED||0}. Deprecated but accessible: ${rl.counts.DEPRECATED_STILL_ACCESSIBLE||0}. In code, not documented: ${rl.counts.IN_CODE_NOT_DOCUMENTED||0}. Runtime data imported: ${S.obsRows?"yes":"no"}.</div>
+  <div>Security coverage (weighted): <b>${cv.overall}%</b>. Anything not listed as tested was not tested.</div><div>Findings: ${F.length} (verified ${ver}, unverified or needing review ${F.filter(f=>f.status!=="VERIFIED"&&f.status!=="FALSE_POSITIVE").length}).</div>
+  <div class="small muted">Automated, evidence-based results. This is not a security certification.</div></div>
+  <h2>Findings CSV</h2><textarea id="csv" rows="8" readonly>${esc(csv)}</textarea><div class="row" style="margin-top:8px"><button class="btn g" data-act="copy" data-arg="csv">Copy CSV</button></div>`};
+
+V.config=()=>head("Settings","Integration status for this static demo. In the full app secrets live in backend environment variables, never in the browser.")+
+  tbl(["Integration","Status"],[["Backend API, PostgreSQL, Redis","Not connected (static demo; data lives in this tab only)"],["Gemini AI Analyst","Not connected. Needs GEMINI_API_KEY on the backend"],["OWASP ZAP active scanning","Not connected. Bridge not implemented yet"],["Live target probing","Unavailable in the browser"]].map(r=>`<tr><td>${r[0]}</td><td style="color:var(--med)">${r[1]}</td></tr>`));
+
+function planned(n){return head(n[1],"Not implemented yet")+`<div class="card" style="max-width:680px"><p>${esc(n[3]||"")}</p><p class="small muted">This page runs no tests and shows no data, so nothing here should be read as a security result.</p></div>`}
+
+/* ---------- router ---------- */
+/* ---------- actions ---------- */
+const val=id=>{const e=document.getElementById(id);return e?e.value:""};
+const A={
+ loadSample(){loadSample();ui.msg={k:"ok",t:"Sample project loaded."};rerender()},
+ clearAll(){X=newX();S={ep:new Map(),obsRows:0,traffic:[],findings:[],tasks:[],targets:[],deps:[],sample:false};ui.open.clear();ui.node=null;rerender()},
+ fill(a){const m={spec:SAMPLE_SPEC,obs:SAMPLE_OBS,code:SAMPLE_CODE};document.getElementById(a).value=m[a]},
+ doSpec(){try{const r=importSpec(val("spec"));S.sample=false;ui.msg={k:"ok",t:`Imported ${r.out.length} operations (${r.format}).`}}catch(e){ui.msg={k:"err",t:e.message}}rerender()},
+ doObs(){try{const n=importObs(val("obs"));ui.msg={k:"ok",t:`Imported ${n} observation records.`}}catch(e){ui.msg={k:"err",t:e.message}}rerender()},
+ doCode(){const r=discoverRoutes(val("code"));r.forEach(x=>upsert(x.method,x.path,{inCode:true}));ui.msg=r.length?{k:"ok",t:`Found ${r.length} route(s). Mount prefixes are not resolved, so paths may be relative.`}:{k:"warn",t:"No routes recognised in that text."};rerender()},
+ togDep(k){const e=S.ep.get(k);if(e)e.deprecated=!e.deprecated;$("#tbl").innerHTML=apiTable()},
+ rf(k){ui.rf=ui.rf===k?"":k;rerender()},
+ togF(id){ui.open.has(id)?ui.open.delete(id):ui.open.add(id);rerender()},
+ doHdr(){const ep=val("hep");const st=parseInt(val("hst"),10)||0;const fs=headerChecks(val("hdr"),st,val("hsch")==="https",ep||null);
+  if(!val("hdr").trim()){ui.msg={k:"err",t:"Paste some response headers first."};return rerender()}
+  S.findings.push(...fs);if(ep){const e=S.ep.get(ep);if(e){e.cov.sensitiveData="PARTIAL";if(e.requiresAuth!==null&&st)e.cov.authentication="PARTIAL"}}
+  ui.msg=fs.length?{k:"ok",t:`${fs.length} finding(s) recorded as DETECTED or NEEDS MANUAL REVIEW. They are based on headers you pasted and are not verified.`}:{k:"ok",t:"None of the implemented header checks fired. This does not mean the endpoint is secure."};rerender()},
+ setSt(a){const[id,st]=a.split("|");const f=S.findings.find(x=>x.id===id);const n=val("rn-"+id).trim();
+  if(st==="VERIFIED"&&!f.evidence.length){ui.msg={k:"err",t:"A finding cannot be marked VERIFIED without stored evidence."};return rerender()}
+  if((st==="VERIFIED"||st==="FALSE_POSITIVE")&&!n){ui.msg={k:"err",t:"A reviewer note is required for this decision."};return rerender()}
+  f.status=st;f.reviewNote=n||f.reviewNote;f.needsReview=false;rerender()},
+ mkTask(id){if(!S.tasks.find(t=>t.fid===id))S.tasks.push({id:"T"+(seq++),fid:id,status:"OPEN",at:new Date().toLocaleDateString()});ui.msg={k:"ok",t:"Remediation task created."};rerender()},
+ tkSt(a,el){const t=S.tasks.find(x=>x.id===a);if(t)t.status=el.value},
+ doJwt(){try{ui.jwtOut=analyzeJwt(val("jwt"))}catch(e){ui.jwtOut={err:e.message}}rerender()},
+ jwtEx(){const b=o=>btoa(JSON.stringify(o)).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_");document.getElementById("jwt").value=b({alg:"none",typ:"JWT"})+"."+b({sub:"test-user",role:"admin"})+"."},
+ doTp(){try{ui.tpOut={o:validateTP(JSON.parse(val("tps")),JSON.parse(val("tpr")))}}catch{ui.tpOut={err:"Contract and response must both be valid JSON."}}rerender()},
+ addDep(){const v=val("dep").trim();if(v&&!S.deps.includes(v))S.deps.push(v);rerender()},
+ node(k){ui.node=k;rerender()},
+ cyc(a){const[k,d]=a.split("|");const e=S.ep.get(k);const o=["NOT_TESTED","NOT_APPLICABLE","BLOCKED_CREDENTIALS","NOT_TESTABLE"];e.cov[d]=o[(o.indexOf(e.cov[d]||"NOT_TESTED")+1)%4];rerender()},
+ addTarget(){const u=val("turl").trim(),env=val("tenv");let x;
+  try{x=new URL(u)}catch{ui.msg={k:"err",t:"Enter a full URL such as https://staging-api.example.com."};return rerender()}
+  if(!["http:","https:"].includes(x.protocol)||x.username||x.password){ui.msg={k:"err",t:"Only http(s) URLs without embedded credentials are allowed."};return rerender()}
+  if(!document.getElementById("town").checked){ui.msg={k:"err",t:"You must confirm you own this system or are authorized to test it."};return rerender()}
+  if(privHost(x.hostname)&&env!=="LOCAL"){ui.msg={k:"err",t:"Private or loopback addresses can only be allowlisted as LOCAL targets."};return rerender()}
+  S.targets.push({url:x.origin,env});ui.msg={k:"ok",t:"Added to the allowlist (demo only, nothing was contacted)."};rerender()},
+ copy(id){const el=document.getElementById(id);el.select();const t=el.value;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).catch(()=>{try{document.execCommand("copy")}catch{}})}
+};
+document.addEventListener("click",ev=>{const t=ev.target.closest("[data-act]");if(!t||t.tagName==="SELECT")return;const a=A[t.dataset.act];if(a)a(t.dataset.arg,t)});
+document.addEventListener("change",ev=>{const t=ev.target;
+  if(t.matches("select[data-act]")){A[t.dataset.act](t.dataset.arg,t);return}
+  if(t.id==="fm"){ui.method=t.value;$("#tbl").innerHTML=apiTable()} if(t.id==="fa"){ui.auth=t.value;$("#tbl").innerHTML=apiTable()} if(t.id==="fd"){ui.dep=t.checked;$("#tbl").innerHTML=apiTable()}
+  if(t.id==="aisel"){ui.aiSel=t.value;rerender()} if(t.id==="hep"){ui.hepSel=t.value}});
+document.addEventListener("input",ev=>{if(ev.target.id==="q"){ui.q=ev.target.value;$("#tbl").innerHTML=apiTable()}});
+/* ---------- extended modules (all run in the browser on your stored data) ---------- */
+const newX=()=>({in:{},bl:null,blOk:new Set(),blSug:"",wf:null,sim:{fixed:new Set(),auth:new Set()},ca:null,vc:null,vf:{},snaps:[],age:{},
+ members:[{id:"M1",name:"You",role:"Owner"},{id:"M2",name:"Priya",role:"Admin"},{id:"M3",name:"Ravi",role:"Analyst"},{id:"M4",name:"Meera",role:"Viewer"}],me:"M1",comments:[],approvals:[],notes:[],br:null,inc:null,ag:null});
+let X=newX();
+const EX={};
+const ta=(k,rows)=>`<textarea data-k="${k}" id="${k}" rows="${rows}">${esc(X.in[k]??EX[k]??"")}</textarea>`;
+const gin=k=>X.in[k]??EX[k]??"";
+const jin=k=>{try{return JSON.parse(gin(k))}catch(e){throw new Error("Input is not valid JSON ("+k+"): "+e.message)}};
+const runBtn=(act,label,arg)=>`<button class="btn" data-act="${act}" ${arg!==undefined?`data-arg="${esc(arg)}"`:""}>${label}</button>`;
+const exBtn=k=>`<button class="btn g" data-act="exin" data-arg="${k}">Insert example</button>`;
+const addF=o=>{const f={id:"F"+(seq++),confidence:"MEDIUM",status:"SUSPECTED",endpointKey:null,fp:["Review the evidence; this is a lead, not a confirmed vulnerability"],needsReview:true,sample:false,repro:"Follow the evidence attached.",evidence:[],...o};S.findings.push(f);return f};
+const epKey=s=>{const m=String(s||"").trim().split(/\s+/);if(m.length<2)return null;const k=m[0].toUpperCase()+" "+pathKey(m[1]);return S.ep.has(k)?k:null};
+const W=e=>(e.sensitivity==="HIGH"?3:e.sensitivity==="MEDIUM"?2:1)*(isWrite(e)?1.5:1);
+const isWrite=e=>!["GET","HEAD","OPTIONS"].includes(e.method);
+const maskS=s=>String(s).replace(/Bearer\s+[\w.\-]+/gi,"Bearer [masked]").replace(/eyJ[\w-]+\.[\w-]+\.[\w-]*/g,"[jwt masked]").replace(/\b\d{13,19}\b/g,"[card masked]").replace(/([\w.+-])[\w.+-]*@([\w-]+\.[\w.]+)/g,"$1***@$2").replace(/(password|passwd|secret|token|api[_-]?key)(["']?\s*[:=]\s*["']?)[^"'\s,}&]+/gi,"$1$2[masked]");
+const glob=(pat,m,p)=>{pat=String(pat).trim();const sp=pat.split(/\s+/);const pm=sp.length>1?sp[0]:"*",pp=sp.length>1?sp[1]:sp[0];if(pm!=="*"&&pm.toUpperCase()!==m)return false;
+ return new RegExp("^"+pp.replace(/[.+^$()|[\]\\]/g,"\\$&").replace(/\{[^}]+\}/g,"[^/]+").replace(/\*/g,".*")+"$","i").test(p)};
+const wrap=f=>(a,el)=>{try{f(a,el)}catch(e){ui.msg={k:"err",t:e.message}}rerender()};
+const colr={FIXED_VERIFIED:"var(--ok)",STILL_VULNERABLE:"var(--crit)",REGRESSION:"var(--high)",PENDING:"var(--muted)",UNABLE_TO_VERIFY:"var(--muted)"};
+const chip=(t,c)=>`<span class="badge" style="color:${c};border-color:${c}">${esc(String(t).replace(/_/g," "))}</span>`;
+const ok2=s=>s>=200&&s<300;
+const R2=k=>`<div class="card fx" style="max-width:100%">${k}</div>`;
+
+/* 1. Business logic */
+const BL_RULES=[
+ ["refund_le_paid","Refund must not exceed the amount paid",(s,st)=>s.action==="refund"&&s.amount>st.paid-st.refunded+1e-9?`refund ${s.amount} > refundable ${st.paid-st.refunded}`:null],
+ ["coupon_once","A coupon can be applied only once per order",(s,st)=>s.action==="apply_coupon"&&st.coupons.includes(s.code)?`coupon ${s.code} applied again`:null],
+ ["no_cancel_after_ship","An order cannot be cancelled after shipping",(s,st)=>s.action==="cancel"&&["shipped","delivered"].includes(st.state)?`cancel accepted while order is ${st.state}`:null],
+ ["qty_positive","Item quantity must be positive",s=>s.action==="add_item"&&!(s.qty>0)?`quantity ${s.qty}`:null],
+ ["pay_equals_total","Payment must equal the order total",(s,st)=>s.action==="pay"&&Math.abs(s.amount-st.total)>1e-9?`paid ${s.amount} but total is ${st.total}`:null]];
+EX.bl=JSON.stringify([{action:"add_item",qty:2,price:250,status:200,endpoint:"POST /api/orders"},{action:"apply_coupon",code:"SAVE10",status:200},{action:"apply_coupon",code:"SAVE10",status:200},{action:"pay",amount:1,status:200,endpoint:"POST /api/payments/confirm"},{action:"ship",status:200},{action:"cancel",status:200},{action:"refund",amount:500,status:200}],null,1);
+V["business-logic"]=()=>{const r=X.bl;return head("Business Logic Testing","Write down the business rules, approve them as a human, then replay a recorded multi-step sequence and see whether the server accepted steps that break an approved rule.")+msg()+
+ note("info","Replay mode: paste steps you recorded in a test environment. APIShield sends nothing. A step is a violation only when the server accepted it (2xx). Rules only run after you approve them.")+
+ `<div class="grid2"><div class="card fx"><b>1. Rules (human approval required)</b>${BL_RULES.map(x=>`<label class="small"><input type="checkbox" data-act="blOk" data-arg="${x[0]}" ${X.blOk.has(x[0])?"checked":""}> ${x[1]}${X.blOk.has(x[0])?"":' <span class="muted">(not approved)</span>'}</label>`).join("")}
+ <b>Suggest a rule from plain language</b><div class="row"><input type="text" id="blt" placeholder="e.g. refunds must never exceed payment" style="flex:1;min-width:180px"><button class="btn g" data-act="blSug">Suggest</button></div>${X.blSug?note("warn",esc(X.blSug)):""}</div>
+ <div class="card fx"><b>2. Recorded steps (JSON array)</b>${ta("bl",10)}<div class="row">${runBtn("blRun","Run approved rules")}${exBtn("bl")}</div></div></div>`+
+ (r?`<h2>Result</h2>${tbl(["#","Step","Server status","Outcome"],r.map(x=>`<tr><td>${x.i}</td><td class="mono">${esc(JSON.stringify(x.s))}</td><td>${x.s.status}</td><td>${x.v.length?x.v.map(v=>`<div style="color:var(--crit)"><b>${esc(v[0])}</b><div class="small">${esc(v[1])}</div></div>`).join(""):`<span class="muted small">${x.acc?"no approved rule broken":"rejected by server"}</span>`}</td></tr>`))}
+ <div class="row" style="margin-top:10px">${r.some(x=>x.v.length)?runBtn("blAdd","Add violations to findings"):'<span class="small muted">No violations of the approved rules in this sequence. That does not prove the flow is safe.</span>'}</div>`:"")};
+A.blOk=wrap(k=>{X.blOk.has(k)?X.blOk.delete(k):X.blOk.add(k)});
+A.blSug=wrap(()=>{const t=val("blt").toLowerCase();const m={refund:0,coupon:1,cancel:2,quantit:3,negative:3,pay:4,paid:4}; const k=Object.keys(m).find(x=>t.includes(x));
+ X.blSug=k?`Suggested rule: "${BL_RULES[m[k]][1]}". This is a keyword-based suggestion. Tick it in the list to approve it.`:"No matching rule template. Available templates are listed on the left."});
+A.blRun=wrap(()=>{const steps=jin("bl");if(!Array.isArray(steps))throw new Error("Steps must be a JSON array.");if(!X.blOk.size)throw new Error("Approve at least one rule first.");
+ const st={paid:0,refunded:0,total:0,state:"new",coupons:[]};X.bl=steps.map((s,i)=>{const acc=ok2(s.status),v=[];
+  if(acc)BL_RULES.forEach(r=>{if(X.blOk.has(r[0])){const m=r[2](s,st);if(m)v.push([r[1],m])}});
+  if(acc){if(s.action==="add_item")st.total+=(s.qty||0)*(s.price||0);if(s.action==="apply_coupon")st.coupons.push(s.code);if(s.action==="pay"){st.paid+=s.amount;st.state="paid"}if(s.action==="ship")st.state="shipped";if(s.action==="refund")st.refunded+=s.amount;if(s.action==="cancel")st.state="cancelled"}
+  return{i:i+1,s,acc,v}})});
+A.blAdd=wrap(()=>{let n=0;X.bl.forEach(x=>x.v.forEach(v=>{const k=epKey(x.s.endpoint);addF({title:"Business rule violated: "+v[0],category:"API6:2023 Unrestricted Access to Sensitive Business Flows",severity:"HIGH",confidence:"MEDIUM",endpointKey:k,source:"Business logic replay",method:"Replay of user-recorded steps against approved rules",evidence:[{note:"Step "+x.i+" accepted by the server",data:maskS(JSON.stringify(x.s,null,1))+"\n"+v[1]}],fp:["The recorded sequence may not reflect real server state"]});if(k)S.ep.get(k).cov.businessLogic="PARTIAL";n++}));ui.msg={k:"ok",t:n+" finding(s) added as SUSPECTED. See Vulnerability Scanner."}});
+
+/* 2. Workflow */
+EX.wf=JSON.stringify({name:"Checkout",steps:["cart","address","payment","confirm"]});
+EX.wfr=JSON.stringify([{step:"cart",status:200},{step:"payment",status:200},{step:"confirm",status:200},{step:"confirm",status:200},{step:"address",status:409}],null,1);
+V.workflow=()=>{const r=X.wf;return head("Workflow Testing","Define an ordered workflow, then replay a recorded run. APIShield flags steps the server accepted out of order, with earlier steps skipped, or repeated after completion.")+msg()+
+ note("info","Stateful live runs against allowlisted staging targets need a backend. Here you replay a run you recorded yourself. Nothing is sent.")+
+ `<div class="grid2"><div class="card fx"><b>Workflow definition</b>${ta("wf",5)}<b>Recorded run</b>${ta("wfr",8)}<div class="row">${runBtn("wfRun","Analyze run")}${exBtn("wf")}${exBtn("wfr")}</div></div>
+ <div>${r?tbl(["#","Step","Status","Result"],r.map(x=>`<tr><td>${x.i}</td><td class="mono">${esc(x.step)}</td><td>${x.status}</td><td style="color:${x.bad?"var(--crit)":"inherit"}" class="small">${esc(x.res)}</td></tr>`))+`<div class="row" style="margin-top:10px">${r.some(x=>x.bad)?runBtn("wfAdd","Add to findings"):'<span class="small muted">No ordering violations in this run.</span>'}</div>`:empty("Run an analysis to see results.")}</div></div>`};
+A.exin=wrap(k=>{X.in[k]=EX[k]});
+A.wfRun=wrap(()=>{const d=jin("wf"),runs=jin("wfr");if(!Array.isArray(d.steps)||!Array.isArray(runs))throw new Error("Need a steps array and a run array.");const done=new Set(),last=d.steps[d.steps.length-1];
+ X.wf=runs.map((r,i)=>{const idx=d.steps.indexOf(r.step),acc=ok2(r.status);let res="Accepted in order",bad=false;
+  if(idx<0)res="Step is not part of the workflow";else if(!acc)res="Rejected by server"+(idx>0&&!d.steps.slice(0,idx).every(s=>done.has(s))?" (correct: earlier steps missing)":"");
+  else{const miss=d.steps.slice(0,idx).filter(s=>!done.has(s));if(miss.length){res="Accepted although earlier step(s) were never completed: "+miss.join(", ");bad=true}
+   else if(done.has(last)&&r.step===last){res="Final step accepted twice (possible replay or double submit)";bad=true}done.add(r.step)}
+  return{i:i+1,step:r.step,status:r.status,res,bad}})});
+A.wfAdd=wrap(()=>{X.wf.filter(x=>x.bad).forEach(x=>addF({title:"Workflow rule bypass: "+x.res.split(":")[0],category:"API6:2023 Unrestricted Access to Sensitive Business Flows",severity:"HIGH",source:"Workflow replay",method:"Ordered-step replay of user-recorded run",evidence:[{note:"Step "+x.i,data:`step=${x.step} status=${x.status}\n${x.res}`}]}));ui.msg={k:"ok",t:"Added as SUSPECTED findings."}});
+
+/* 3. Simulation */
+const simRun=(fx,au)=>{const g=e=>{const pub=e.requiresAuth===false&&!au.has(e.key);if(pub)return"public, no authentication required";if(au.has(e.key))return null;
+  const f=S.findings.find(f=>f.endpointKey===e.key&&f.status!=="FALSE_POSITIVE"&&/^API(1|2|5)\b/.test(f.category.split(":")[0])&&!fx.has(f.id));if(f)return"via finding "+f.id+" ("+f.status.replace(/_/g," ").toLowerCase()+")";
+  return e.requiresAuth===null?"auth requirement unknown (assumed reachable)":null};return[...S.ep.values()].map(e=>({e,how:g(e)})).filter(x=>x.how)};
+V.simulation=()=>{const base=simRun(new Set(),new Set()),now=simRun(X.sim.fixed,X.sim.auth),sc=a=>Math.round(a.reduce((s,x)=>s+W(x.e),0)*10)/10,b=sc(base),n=sc(now),nk=new Set(now.map(x=>x.e.key));
+ return head("Security Simulation","Models what an unauthenticated attacker could reach from your stored endpoints and findings, and lets you test what-if fixes before doing the work.")+sampleNote()+
+ note("warn","<b>SIMULATED.</b> No request is sent. This is reachability reasoning over stored data, not proof of exploitation.")+
+ (base.length?`<div class="grid" style="margin-bottom:14px"><div class="card stat"><div class="k">Baseline exposure</div><div class="v">${b}</div><div class="h">weighted by sensitivity and write access</div></div><div class="card stat"><div class="k">With what-if changes</div><div class="v">${n}</div><div class="h">${b?Math.round((b-n)/b*100):0}% lower</div></div><div class="card stat"><div class="k">Reachable endpoints</div><div class="v">${now.length}/${S.ep.size}</div></div></div>`+
+ tbl(["Attack path (anonymous attacker)","How","Sens.","What-if: require auth","What-if: finding fixed","Still reachable"],base.map(x=>{const f=S.findings.find(f=>f.endpointKey===x.e.key&&x.how.includes(f.id));return`<tr><td class="mono">Attacker &rarr; ${x.e.method} ${esc(x.e.path)}</td><td class="small">${esc(x.how)}</td><td class="small">${x.e.sensitivity}</td><td><input type="checkbox" data-act="simA" data-arg="${esc(x.e.key)}" ${X.sim.auth.has(x.e.key)?"checked":""}></td><td>${f?`<input type="checkbox" data-act="simF" data-arg="${f.id}" ${X.sim.fixed.has(f.id)?"checked":""}>`:"-"}</td><td>${nk.has(x.e.key)?chip("YES","var(--high)"):chip("NO","var(--ok)")}</td></tr>`})):empty("No reachable endpoints from stored data (or nothing loaded)."))};
+A.simA=wrap(k=>{const s=X.sim.auth;s.has(k)?s.delete(k):s.add(k)});A.simF=wrap(k=>{const s=X.sim.fixed;s.has(k)?s.delete(k):s.add(k)});
+
+/* 4. Code analysis */
+const CA=[[/\beval\s*\(|new Function\(|\bexec\s*\(/,"Dynamic code execution","HIGH","API8:2023 Security Misconfiguration","Strings executed as code let attacker-controlled input run on the server."],
+ [/(select|insert|update|delete)\b[^;\n]*(['"]\s*\+|\$\{|%s|\bf["'])/i,"SQL built from strings","HIGH","API8:2023 Security Misconfiguration","Concatenated SQL is the classic injection pattern. Use parameterised queries."],
+ [/(password|passwd|secret|api[_-]?key|token)\s*[:=]\s*['"][^'"]{6,}['"]/i,"Hard-coded secret","HIGH","API8:2023 Security Misconfiguration","Secrets in source leak through repositories. Move them to environment or a secret store and rotate."],
+ [/\b(md5|sha1)\b/i,"Weak hash algorithm","MEDIUM","API8:2023 Security Misconfiguration","MD5/SHA-1 are broken for passwords and signatures. Use bcrypt/argon2 or SHA-256+."],
+ [/verify\s*[:=]\s*False|rejectUnauthorized\s*:\s*false|ignoreExpiration\s*:\s*true|algorithms?\s*[:=]\s*\[?\s*['"]none/i,"Signature or certificate verification disabled","HIGH","API2:2023 Broken Authentication","Disabling verification lets forged tokens or MITM connections be trusted."],
+ [/shell\s*=\s*True|os\.system\(|child_process/,"Shell command execution","HIGH","API8:2023 Security Misconfiguration","Shell calls with user input allow command injection."],
+ [/Access-Control-Allow-Origin['"]?\s*[:,]\s*['"]\*|\bcors\(\s*\)/i,"Wildcard CORS","MEDIUM","API8:2023 Security Misconfiguration","Any website can read responses from this API in a victim's browser."],
+ [/\.innerHTML\s*=|dangerouslySetInnerHTML/,"Unescaped HTML sink","MEDIUM","API8:2023 Security Misconfiguration","Inserting unescaped data into HTML enables cross-site scripting."],
+ [/debug\s*=\s*True|app\.run\([^)]*debug/i,"Debug mode enabled","MEDIUM","API8:2023 Security Misconfiguration","Debug mode exposes stack traces and sometimes a remote console."]];
+EX.ca=`const express = require('express');\nconst jwt = require('jsonwebtoken');\nconst API_KEY = "sk_live_51HxExample999";\napp.get('/api/orders', requireAuth, listOrders)\napp.get('/api/users/:id', getUser)\napp.post('/api/search', (req,res)=>{ db.query("SELECT * FROM items WHERE name='" + req.body.q + "'") })\nconst h = crypto.createHash('md5').update(pw).digest('hex')\njwt.verify(token, key, { algorithms: ['none'] })\nres.setHeader('Access-Control-Allow-Origin', '*')\napp.post('/api/run', (req,res)=>{ eval(req.body.expr) })`;
+V["code-analysis"]=()=>{const r=X.ca;return head("Code Analysis","Pattern-based static analysis of source you paste. Code is read as text and never executed. Each hit includes a plain-language explanation of why it matters.")+msg()+
+ note("info","Rule-based engine in the browser (not Semgrep, Bandit or ESLint themselves). It finds common risky patterns only. A clean result does not mean the code is secure. Secrets are masked in the output.")+
+ `<div class="card fx" style="margin-bottom:14px">${ta("ca",11)}<div class="row">${runBtn("caRun","Analyze code")}${exBtn("ca")}</div></div>`+
+ (r?(r.length?tbl(["Line","Severity","Issue","Why it matters","Code (masked)",""],r.map((x,i)=>`<tr><td>${x.line}</td><td>${sevB(x.sev)}</td><td>${esc(x.title)}</td><td class="small">${esc(x.why)}</td><td class="mono small">${esc(x.snip)}</td><td><button class="btn g small" data-act="caAdd" data-arg="${i}">Add finding</button></td></tr>`)):note("ok","No patterns from the rule set matched.")):"")};
+A.caRun=wrap(()=>{const out=[];gin("ca").split("\n").forEach((l,i)=>{CA.forEach(r=>{if(r[0].test(l))out.push({line:i+1,title:r[1],sev:r[2],cat:r[3],why:r[4],snip:maskS(l.trim()).slice(0,150)})});
+  const rt=discoverRoutes(l);if(rt.length&&!/auth|jwt|login_required|require|PreAuthorize|guard|protect|session/i.test(l))out.push({line:i+1,title:"Route without visible authentication middleware",sev:"MEDIUM",cat:"API2:2023 Broken Authentication",why:"Nothing on this line enforces authentication. It may be applied globally elsewhere, so confirm before acting.",snip:maskS(l.trim()).slice(0,150)})});
+ X.ca=out;rt0(out)});
+const rt0=o=>{ui.msg={k:o.length?"warn":"ok",t:o.length+" issue(s) matched."}};
+A.caAdd=wrap(i=>{const x=X.ca[i];addF({title:"Code: "+x.title,category:x.cat,severity:x.sev,confidence:"LOW",source:"Static code analysis (pattern)",method:"Regex rule on line "+x.line,evidence:[{note:"Line "+x.line+" (masked)",data:x.snip}],fp:["Pattern match only; the code path may be unreachable or sanitised"]});ui.msg={k:"ok",t:"Added as a SUSPECTED finding."}});
+
+/* 5. Version comparison */
+const v2doc=()=>{const d=JSON.parse(SAMPLE_SPEC);d.info.version="2.0.0";d.paths["/api/users/{id}"].get.security=[];delete d.paths["/api/v0/legacy-export"];d.paths["/api/admin/export"]={post:{summary:"Export all data"}};d.paths["/api/orders"].get.summary="List orders (v2)";return JSON.stringify(d,null,2)};
+V.versions=()=>{const r=X.vc;return head("API Version Comparison","Diff two specification versions: added, removed and changed endpoints, authentication changes and possible security regressions.")+msg()+
+ `<div class="grid2"><div class="card fx"><b>Old version (JSON)</b>${ta("v1",10)}</div><div class="card fx"><b>New version (JSON)</b>${ta("v2",10)}</div></div><div class="row" style="margin:10px 0">${runBtn("vcRun","Compare")}<button class="btn g" data-act="vcEx">Insert example pair</button></div>`+
+ (r?`<div class="grid" style="margin-bottom:12px">${[["Added",r.add.length],["Removed",r.rem.length],["Modified",r.mod.length],["Possible regressions",r.reg.length]].map(a=>`<div class="card stat"><div class="k">${a[0]}</div><div class="v">${a[1]}</div></div>`).join("")}</div>`+
+ (r.reg.length?`<h2>Possible security regressions</h2>`+tbl(["Severity","Endpoint","Why"],r.reg.map(x=>`<tr><td>${sevB(x[0])}</td><td class="mono">${esc(x[1])}</td><td class="small">${esc(x[2])}</td></tr>`))+`<div class="row" style="margin-top:8px">${runBtn("vcAdd","Add regressions to findings")}</div>`:note("ok","No security-relevant regressions detected in the compared fields."))+
+ `<h2>All changes</h2>`+(r.rows.length?tbl(["Change","Endpoint","Detail"],r.rows.map(x=>`<tr><td>${x[0]}</td><td class="mono">${esc(x[1])}</td><td class="small">${esc(x[2])}</td></tr>`)):empty("The two versions are identical in the compared fields.")):"")};
+A.vcEx=wrap(()=>{X.in.v1=SAMPLE_SPEC;X.in.v2=v2doc()});
+A.vcRun=wrap(()=>{const m=t=>{const d=parseSpec(JSON.parse(t));const o=new Map();d.out.forEach(x=>o.set(x.method+" "+pathKey(x.path),x));return o};let a,b;try{a=m(gin("v1"));b=m(gin("v2"))}catch(e){throw new Error("Both versions must be valid OpenAPI/Swagger/Postman JSON. "+e.message)}
+ const add=[],rem=[],mod=[],reg=[],rows=[],au=x=>x===true?"auth required":x===false?"public":"unknown";
+ b.forEach((n,k)=>{if(!a.has(k)){add.push(k);rows.push(["Added",k,au(n.requiresAuth)]);if(n.requiresAuth===false&&sens(k)!=="LOW")reg.push(["HIGH",k,"New public endpoint with a sensitive-looking path."]);else if(/admin|internal/i.test(k))reg.push(["MEDIUM",k,"New privileged-looking endpoint. Confirm it is protected."])}});
+ a.forEach((o,k)=>{const n=b.get(k);if(!n){rem.push(k);rows.push(["Removed",k,o.deprecated?"was deprecated":"removed without prior deprecation (breaking change)"]);if(!o.deprecated)reg.push(["LOW",k,"Removed without deprecation: clients may break or fall back to unexpected paths."]);return}
+  const d=[];if(o.requiresAuth!==n.requiresAuth){d.push("auth: "+au(o.requiresAuth)+" → "+au(n.requiresAuth));if(o.requiresAuth===true&&n.requiresAuth!==true)reg.push(["HIGH",k,"Authentication requirement was removed or became unknown."])}
+  if(o.deprecated!==n.deprecated)d.push("deprecated: "+o.deprecated+" → "+n.deprecated);if(o.summary!==n.summary)d.push("summary changed");if(d.length){mod.push(k);rows.push(["Modified",k,d.join("; ")])}});
+ X.vc={add,rem,mod,reg,rows}});
+A.vcAdd=wrap(()=>{X.vc.reg.forEach(x=>addF({title:"API version regression: "+x[2],category:"API9:2023 Improper Inventory Management",severity:x[0],source:"Version comparison",method:"Spec diff",endpointKey:epKey(x[1]),evidence:[{note:"Spec diff",data:x[1]+"\n"+x[2]}]}));ui.msg={k:"ok",t:"Added as SUSPECTED findings."}});
+
+/* 6. Fix verification */
+const sibs=f=>{const e=S.ep.get(f.endpointKey);if(!e)return[];const pre=pathKey(e.path).split("/").slice(0,3).join("/");return[...S.ep.keys()].filter(k=>k!==f.endpointKey&&pathKey(k.split(" ")[1]).startsWith(pre)).slice(0,4)};
+V.verification=()=>{const F=S.findings.filter(f=>f.status!=="FALSE_POSITIVE");return head("Fix Verification","Re-run the original check against retest evidence you captured after the fix, and check related endpoints. Only this module can mark a remediation task as verified fixed.")+msg()+
+ note("info","Paste the status and response headers you captured when retesting. APIShield re-evaluates the original check on that evidence. It does not contact your API. Related-endpoint fields take the <i>unauthenticated</i> retest status.")+
+ (F.length?F.map(f=>{const v=X.vf[f.id],sb=sibs(f);return`<div class="card fx" style="margin-bottom:12px"><div class="row" style="justify-content:space-between"><b>${esc(f.title)}</b>${chip(v?v.st:"PENDING",colr[v?v.st:"PENDING"])}</div><div class="small muted">${f.id} &middot; ${epLabel(f.endpointKey)}</div>
+ <div class="row"><input type="number" id="vs-${f.id}" placeholder="Retest status" style="width:140px"></div><textarea id="vh-${f.id}" rows="3" placeholder="Retest response headers (needed for header findings)"></textarea>
+ ${sb.length?`<div class="small muted">Related endpoints (unauthenticated retest status, optional)</div><div class="row">${sb.map((s,i)=>`<label class="small mono">${esc(s)} <input type="number" id="vr-${f.id}-${i}" style="width:80px"></label>`).join("")}</div>`:""}
+ <div class="row">${runBtn("vfRun","Verify fix",f.id)}</div>${v?`<div class="small">${esc(v.why)} <span class="muted">(${v.at})</span></div>`:""}</div>`}).join(""):empty("No findings to verify. Create findings in the Vulnerability Scanner first."))};
+A.vfRun=wrap(id=>{const f=S.findings.find(x=>x.id===id),st=parseInt(val("vs-"+id),10)||0,h=val("vh-"+id);if(!st&&!h.trim())throw new Error("Enter a retest status or headers first.");let res,why;
+ if(/Pasted headers/.test(f.source)&&!/without credentials/.test(f.title)){if(!h.trim())throw new Error("This is a header finding: paste the retest response headers.");const still=headerChecks(h,st,true,f.endpointKey).some(n=>n.title===f.title);res=still?"STILL_VULNERABLE":"FIXED_VERIFIED";why=still?"The same header issue is present in the retest headers.":"The header issue no longer appears in the retest headers."}
+ else if(/without credentials|^API(1|2|5):/.test(f.title+" "+f.category)&&st){res=st===401||st===403?"FIXED_VERIFIED":ok2(st)?"STILL_VULNERABLE":"UNABLE_TO_VERIFY";why="Retest request without privileges returned "+st+"."}
+ else{res="UNABLE_TO_VERIFY";why="This finding type needs manual retest evidence; automated rules cannot judge it."}
+ sibs(f).forEach((s,i)=>{const rs=parseInt(val(`vr-${id}-${i}`),10),e=S.ep.get(s);if(res==="FIXED_VERIFIED"&&ok2(rs)&&e&&e.requiresAuth===true){res="REGRESSION";why+=` But related endpoint ${s} accepted an unauthenticated request (${rs}) although documented as authenticated.`}});
+ f.evidence.push({note:"Retest evidence supplied by user",data:"status "+(st||"n/a")+"\n"+maskS(h)});X.vf[id]={st:res,why,at:new Date().toLocaleString()};
+ if(res==="FIXED_VERIFIED")S.tasks.filter(t=>t.fid===id).forEach(t=>t.status="VERIFIED_FIXED");if(res==="STILL_VULNERABLE"||res==="REGRESSION")S.tasks.filter(t=>t.fid===id).forEach(t=>t.status="REOPENED");ui.msg={k:res==="FIXED_VERIFIED"?"ok":"warn",t:res.replace(/_/g," ")+": "+why}});
+
+/* 7. Compliance */
+const OW=[["API1","Broken Object Level Authorization",["authorization"]],["API2","Broken Authentication",["authentication"]],["API3","Broken Object Property Level Authorization",["sensitiveData","schemaValidation"]],["API4","Unrestricted Resource Consumption",["rateLimit"]],["API5","Broken Function Level Authorization",["authorization"]],["API6","Unrestricted Access to Sensitive Business Flows",["businessLogic"]],["API7","Server Side Request Forgery",["inputValidation"]],["API8","Security Misconfiguration",[]],["API9","Improper Inventory Management",["discovery"]],["API10","Unsafe Consumption of APIs",[]]];
+const ASVS=[["V2 Authentication",["API2"]],["V3 Session Management",["API2"]],["V4 Access Control",["API1","API5"]],["V5 Validation and Encoding",["API7","API3"]],["V8 Data Protection",["API3"]],["V13 API and Web Service",["API4","API6","API9","API10"]],["V14 Configuration",["API8"]]];
+const compl=()=>{const cv=coverage(),rl=reality(),F=S.findings.filter(f=>f.status!=="FALSE_POSITIVE"&&!(X.vf[f.id]&&X.vf[f.id].st==="FIXED_VERIFIED"));
+ return OW.map(([id,name,dims])=>{let fc=F.filter(f=>f.category.split(":")[0]===id).length,ev=0;
+  if(dims.length)ev=Math.round(dims.reduce((s,d)=>s+cv.per.find(p=>p.d===d).w,0)/dims.length*10)/10;
+  if(id==="API8")ev=(S.findings.some(f=>/Pasted headers/.test(f.source))||cv.eps.some(e=>e.cov.sensitiveData))?50:0;
+  if(id==="API9")fc+=(rl.counts.ACTIVE_UNDOCUMENTED||0)+(rl.counts.DEPRECATED_STILL_ACCESSIBLE||0)+(rl.counts.IN_CODE_NOT_DOCUMENTED||0);
+  if(id==="API10")ev=ui.tpOut&&!ui.tpOut.err?50:0;
+  const st=fc>0?"ATTENTION":ev>0?"NO ISSUES IN TESTED SCOPE":"NO EVIDENCE";return{id,name,fc,ev,st}})};
+V.compliance=()=>{const c=compl(),col={ATTENTION:"var(--high)","NO ISSUES IN TESTED SCOPE":"var(--ok)","NO EVIDENCE":"var(--muted)"};
+ const csv=["standard,item,open_findings,evidence_percent,state"].concat(c.map(x=>`OWASP API 2023,"${x.id} ${x.name}",${x.fc},${x.ev},${x.st}`)).join("\n");
+ return head("Compliance Center","Maps your findings and test coverage to the OWASP API Security Top 10 (2023) and related OWASP ASVS chapters.")+sampleNote()+
+ note("warn","<b>This is a mapping, not a certification.</b> Automated checks cannot prove compliance. “No issues in tested scope” only means the checks that ran found nothing; it never means compliant.")+
+ `<h2>OWASP API Security Top 10 (2023)</h2>`+tbl(["ID","Risk","Open findings / gaps","Test evidence","State"],c.map(x=>`<tr><td class="mono">${x.id}</td><td>${x.name}</td><td>${x.fc}</td><td>${x.ev}%</td><td>${chip(x.st,col[x.st])}</td></tr>`))+
+ `<h2>OWASP ASVS chapters (related)</h2>`+tbl(["Chapter","Related API risks","Open findings / gaps","State"],ASVS.map(([n,ids])=>{const r=c.filter(x=>ids.includes(x.id)),fc=r.reduce((s,x)=>s+x.fc,0),st=fc?"ATTENTION":r.some(x=>x.ev>0)?"NO ISSUES IN TESTED SCOPE":"NO EVIDENCE";return`<tr><td>${n}</td><td class="small">${ids.join(", ")}</td><td>${fc}</td><td>${chip(st,col[st])}</td></tr>`}))+
+ `<h2>Export</h2><textarea id="ccsv" rows="6" readonly>${esc(csv)}</textarea><div class="row" style="margin-top:8px"><button class="btn g" data-act="copy" data-arg="ccsv">Copy CSV</button></div>`};
+
+/* 8. Decision engine */
+const DT={"Authentication enforcement":"authentication","Object-level authorization (BOLA)":"authorization","Function-level authorization":"authorization","Input validation":"inputValidation","Sensitive data exposure":"sensitiveData","Rate limiting":"rateLimit","Business logic":"businessLogic","Schema validation":"schemaValidation","Regression check":"regression"};
+const decide=e=>{const t=[],s=[];const add=(n,c,y,no)=>{if(c&&covCell(e,DT[n])==="TESTED")s.push([n,"Already tested"]);else c?t.push([n,y]):s.push([n,no])};
+ add("Authentication enforcement",e.requiresAuth!==false,e.requiresAuth===null?"Auth requirement is unknown, confirm it":"Documented as authenticated, verify enforcement","Documented as public by design");
+ add("Object-level authorization (BOLA)",hasParam(e.path)&&e.requiresAuth!==false,"Path takes an object identifier","No object identifier, or endpoint is public");
+ add("Function-level authorization",/admin|internal|manage/i.test(e.path)||isWrite(e),"Privileged path or state-changing method","Read-only, non-privileged path");
+ add("Input validation",isWrite(e)||hasParam(e.path),"Accepts user input","No user input visible");
+ add("Sensitive data exposure",e.sensitivity!=="LOW","Path suggests "+e.sensitivity.toLowerCase()+" sensitivity","Path suggests low sensitivity");
+ add("Rate limiting",/login|auth|token|password|payment|otp/i.test(e.path)||e.requiresAuth===false,"Public or abuse-prone","Authenticated, low-abuse path");
+ add("Business logic",/pay|order|refund|coupon|cart|checkout|transfer/i.test(e.path),"Handles money or workflow state","No business-flow signals in the path");
+ add("Schema validation",e.documented,"Documented contract exists to validate against","No documented contract");
+ add("Regression check",e.deprecated||(e.observed>0&&!e.documented),"Deprecated or undocumented but active","Documented and current");
+ const pr=W(e)+(e.requiresAuth===false?2:0)+(!e.documented?1.5:0)+(e.deprecated?1:0);return{t,s,pr}};
+V.decision=()=>{const rows=[...S.ep.values()].map(e=>({e,...decide(e)})).sort((a,b)=>b.pr-a.pr);return head("Security Decision Engine","For each endpoint, which tests apply and why others were skipped. These are recommendations only: nothing is run or changed.")+sampleNote()+
+ (rows.length?tbl(["Priority","Endpoint","Recommended tests (why)","Skipped (why)"],rows.map(r=>`<tr><td style="font-weight:600">${r.pr.toFixed(1)}</td><td class="mono">${r.e.method} ${esc(r.e.path)}</td><td class="small">${r.t.map(x=>`<div><b>${x[0]}</b> <span class="muted">${esc(x[1])}</span></div>`).join("")||'<span class="muted">none</span>'}</td><td class="small muted">${r.s.map(x=>`<div>${x[0]}: ${esc(x[1])}</div>`).join("")}</td></tr>`)):empty("No endpoints yet."))+`<p class="small muted" style="margin-top:10px">Priority = data sensitivity, write access, public exposure, undocumented and deprecated status. Heuristic only.</p>`};
+
+/* 9. Blast radius */
+EX.br=JSON.stringify([{name:"guest-token",allow:["GET /api/products"]},{name:"alice (USER)",allow:["GET /api/products","/api/users/*","GET /api/orders","POST /api/payments/*"]},{name:"svc-backup (service key)",allow:["GET /api/*"]},{name:"root-admin",allow:["*"]}],null,1);
+V["blast-radius"]=()=>{const r=X.br;return head("Permission Blast-Radius","Pick a compromised identity and see what it could reach, based on the permissions you declare.")+msg()+
+ note("info","Uses only the permissions you declare (method + path patterns, * wildcards). Real effective permissions may differ if your app has hidden rules.")+
+ `<div class="card fx" style="margin-bottom:14px"><b>Identities and what each is allowed (JSON)</b>${ta("br",11)}<div class="row">${runBtn("brRun","Compute blast radius")}${exBtn("br")}</div></div>`+
+ (r?`<div class="grid2">${r.map(x=>`<div class="card fx"><div class="row" style="justify-content:space-between"><b>${esc(x.name)}</b>${chip(x.lvl,x.lvl==="WIDE"?"var(--crit)":x.lvl==="MODERATE"?"var(--med)":"var(--ok)")}</div>
+ <div class="stack"><i style="width:${x.pct}%;background:var(--cyan)"></i></div><div class="small">Blast score <b>${x.pct}%</b> of weighted API surface &middot; reaches ${x.r.length}/${S.ep.size} endpoints</div>
+ <div class="small">State-changing: <b>${x.w.length}</b> &middot; High-sensitivity: <b>${x.h.length}</b></div>${x.h.length?`<div class="small muted mono">${x.h.map(e=>esc(e.method+" "+e.path)).join("<br>")}</div>`:""}
+ <div class="small">Dependencies: ${x.deps}</div></div>`).join("")}</div>`:"")};
+A.brRun=wrap(()=>{const ids=jin("br"),eps=[...S.ep.values()];if(!Array.isArray(ids))throw new Error("Expected a JSON array of identities.");if(!eps.length)throw new Error("No endpoints loaded. Load the sample project or import a spec first.");const tot=eps.reduce((s,e)=>s+W(e),0)||1;
+ X.br=ids.map(i=>{const r=eps.filter(e=>(i.allow||[]).some(p=>glob(p,e.method,e.path))),pct=Math.round(r.reduce((s,e)=>s+W(e),0)/tot*100),pay=r.some(e=>/pay|billing|card/i.test(e.path));
+  return{name:i.name||"identity",r,pct,w:r.filter(isWrite),h:r.filter(e=>e.sensitivity==="HIGH"),lvl:pct>=60?"WIDE":pct>=25?"MODERATE":"NARROW",deps:S.deps.length?(pay?"payment-related endpoints reachable, so declared providers ("+S.deps.join(", ")+") are in scope":"no payment-related endpoints reachable"):"none declared (add some under Third-Party API Trust)"}})});
+
+/* 10. Incident investigation */
+EX.inc=JSON.stringify([{ts:"2026-12-04T09:00:01Z",actor:"10.0.0.9",method:"POST",path:"/api/auth/login",status:401,note:"password=hunter2"},{ts:"2026-12-04T09:00:03Z",actor:"10.0.0.9",method:"POST",path:"/api/auth/login",status:401},{ts:"2026-12-04T09:00:05Z",actor:"10.0.0.9",method:"POST",path:"/api/auth/login",status:401},{ts:"2026-12-04T09:00:08Z",actor:"10.0.0.9",method:"POST",path:"/api/auth/login",status:200,note:"user=bob@example.com Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJib2IifQ.sig"},{ts:"2026-12-04T09:01:00Z",actor:"10.0.0.9",method:"GET",path:"/api/users/1",status:200},{ts:"2026-12-04T09:01:02Z",actor:"10.0.0.9",method:"GET",path:"/api/users/2",status:200},{ts:"2026-12-04T09:01:03Z",actor:"10.0.0.9",method:"GET",path:"/api/users/3",status:200},{ts:"2026-12-04T09:01:04Z",actor:"10.0.0.9",method:"GET",path:"/api/users/4",status:200},{ts:"2026-12-04T09:01:30Z",actor:"10.0.0.9",method:"GET",path:"/api/admin/users",status:200},{ts:"2026-12-04T09:02:10Z",actor:"10.0.0.9",method:"GET",path:"/api/internal/debug",status:200},{ts:"2026-12-04T09:05:00Z",actor:"192.168.1.5",method:"GET",path:"/api/products",status:200}],null,1);
+V.incidents=()=>{const r=X.inc,f=ui.incA||"";const ev=r?r.ev.filter(e=>!f||e.actor===f):[];return head("Incident Investigation","Reconstruct a timeline from logs you are authorized to use. Tokens, passwords, card numbers and emails are masked before anything is shown.")+msg()+
+ `<div class="card fx" style="margin-bottom:14px"><b>Log events (JSON array: ts, actor, method, path, status, note)</b>${ta("inc",10)}<label class="small"><input type="checkbox" id="incok"> I am authorized to analyze these logs.</label><div class="row">${runBtn("incRun","Reconstruct timeline")}${exBtn("inc")}</div></div>`+
+ (r?`${r.det.length?`<h2>Suspicious patterns</h2>`+tbl(["Severity","Pattern","Actor","Evidence"],r.det.map(d=>`<tr><td>${sevB(d[0])}</td><td>${esc(d[1])}</td><td class="mono">${esc(d[2])}</td><td class="small">${esc(d[3])}</td></tr>`)):note("ok","No suspicious patterns matched the detection rules.")}
+ <h2>Timeline</h2><div class="row" style="margin-bottom:8px"><select id="incA"><option value="">All actors</option>${r.actors.map(a=>`<option ${f===a?"selected":""}>${esc(a)}</option>`).join("")}</select></div>`+
+ tbl(["Time (UTC)","Actor","Request","Status","Note (masked)"],ev.map(e=>`<tr><td class="mono small">${esc(e.ts)}</td><td class="mono small">${esc(e.actor)}</td><td class="mono">${esc(e.method+" "+e.path)}</td><td style="color:${e.status>=500?"var(--crit)":e.status>=400?"var(--high)":"inherit"}">${e.status}</td><td class="small muted">${esc(e.note)}</td></tr>`)):"")};
+A.incRun=wrap(()=>{if(!document.getElementById("incok").checked)throw new Error("Confirm you are authorized to analyze these logs.");const raw=jin("inc");if(!Array.isArray(raw))throw new Error("Logs must be a JSON array.");
+ const ev=raw.map(e=>({ts:String(e.ts||""),actor:maskS(e.actor||"unknown"),method:String(e.method||"GET").toUpperCase(),path:maskS(e.path||"/"),status:+e.status||0,note:maskS(e.note||"")})).sort((a,b)=>new Date(a.ts)-new Date(b.ts));const det=[],by={};ev.forEach(e=>(by[e.actor]=by[e.actor]||[]).push(e));
+ Object.entries(by).forEach(([a,L])=>{let fails=0,flagged=false;L.forEach(e=>{if(e.status===401||e.status===403)fails++;else if(ok2(e.status)){if(fails>=3&&!flagged&&/login|auth|token/i.test(e.path)){det.push(["HIGH","Repeated failures then success (possible credential guessing)",a,fails+" failed attempts before "+e.method+" "+e.path+" succeeded at "+e.ts]);flagged=true}fails=0}});
+  const g={};L.filter(e=>ok2(e.status)&&hasParam(pathKey(e.path).replace("{param}","{x}"))).forEach(e=>(g[pathKey(e.path)]=g[pathKey(e.path)]||new Set()).add(e.path));Object.entries(g).forEach(([k,s])=>{if(s.size>=4)det.push(["HIGH","Object enumeration (many distinct IDs)",a,s.size+" distinct paths under "+k+" returned success"])});
+  L.filter(e=>ok2(e.status)&&/admin|internal/i.test(e.path)).forEach(e=>det.push(["HIGH","Privileged path reached",a,e.method+" "+e.path+" returned "+e.status+". Confirm this actor should have access."]));
+  if(L.filter(e=>e.status>=500).length>=3)det.push(["MEDIUM","Burst of server errors",a,L.filter(e=>e.status>=500).length+" responses with 5xx"]);
+  L.filter(e=>ok2(e.status)&&S.ep.size&&S.ep.has(e.method+" "+pathKey(e.path))&&!S.ep.get(e.method+" "+pathKey(e.path)).documented).forEach(e=>det.push(["MEDIUM","Undocumented endpoint accessed",a,e.method+" "+e.path]))});
+ X.inc={ev,det,actors:Object.keys(by)};ui.incA=""});
+
+/* 11. Security debt */
+const SLA={CRITICAL:7,HIGH:30,MEDIUM:90,LOW:180,INFO:365},PTS={CRITICAL:10,HIGH:5,MEDIUM:2,LOW:1,INFO:.2};
+const debt=()=>{const it=S.findings.filter(f=>f.status!=="FALSE_POSITIVE"&&!(X.vf[f.id]&&X.vf[f.id].st==="FIXED_VERIFIED")).map(f=>{const age=X.age[f.id]||0,sla=SLA[f.severity],over=Math.max(0,age-sla);return{f,age,sla,over,pts:Math.round(PTS[f.severity]*(1+over/sla)*10)/10}});
+ const rec={};it.forEach(x=>(rec[x.f.category]=rec[x.f.category]||[]).push(x));return{it,tot:Math.round(it.reduce((s,x)=>s+x.pts,0)*10)/10,od:it.filter(x=>x.over>0),rec:Object.entries(rec).filter(([,v])=>v.length>1)}};
+V.debt=()=>{const d=debt(),sn=X.snaps;let ch="";if(sn.length){const mx=Math.max(1,...sn.map(s=>s.debt)),w=Math.min(640,60*sn.length+40),pt=sn.map((s,i)=>`${30+i*(sn.length>1?(w-60)/(sn.length-1):0)},${120-s.debt/mx*100}`).join(" ");ch=`<div class="svgw"><svg viewBox="0 0 ${w} 140" width="${w}" height="140"><polyline points="${pt}" fill="none" stroke="var(--cyan)" stroke-width="2"/>${sn.map((s,i)=>{const[x,y]=pt.split(" ")[i].split(",");return`<circle cx="${x}" cy="${y}" r="3.5" fill="var(--cyan)"/><text x="${x}" y="136" text-anchor="middle">${esc(s.d.slice(0,5))}</text><text x="${x}" y="${+y-8}" text-anchor="middle">${s.debt}</text>`}).join("")}</svg></div>`}
+ return head("Security Debt","Unresolved findings weighted by severity and how far past their fix deadline they are. Recurring weaknesses are grouped so you can fix root causes.")+sampleNote()+
+ `<div class="grid" style="margin-bottom:14px"><div class="card stat"><div class="k">Debt points</div><div class="v">${d.tot}</div><div class="h">severity x lateness</div></div><div class="card stat"><div class="k">Open items</div><div class="v">${d.it.length}</div></div><div class="card stat"><div class="k">Overdue</div><div class="v">${d.od.length}</div><div class="h">SLA: critical 7d, high 30d, medium 90d, low 180d</div></div><div class="card stat"><div class="k">Recurring categories</div><div class="v">${d.rec.length}</div></div></div>`+
+ (d.it.length?tbl(["Severity","Finding","Days open","SLA","Overdue by","Points"],d.it.sort((a,b)=>b.pts-a.pts).map(x=>`<tr><td>${sevB(x.f.severity)}</td><td>${esc(x.f.title)}</td><td><input type="number" min="0" value="${x.age}" style="width:80px" data-chg="setAge" data-arg="${x.f.id}"></td><td>${x.sla}d</td><td style="color:${x.over?"var(--crit)":"inherit"}">${x.over?x.over+"d":"-"}</td><td><b>${x.pts}</b></td></tr>`)):empty("No open findings, so no security debt recorded."))+
+ `<p class="small muted">Set “Days open” to when each finding was first detected. Findings verified as fixed in Fix Verification leave the debt.</p>`+
+ (d.rec.length?`<h2>Recurring weaknesses</h2>`+tbl(["Category","Open items"],d.rec.map(([c,v])=>`<tr><td>${esc(c)}</td><td>${v.length}</td></tr>`)):"")+
+ `<h2>Trend</h2><div class="row" style="margin-bottom:8px">${runBtn("snap","Record snapshot today")}<button class="btn g" data-act="snapClr">Clear snapshots</button></div>${ch||empty("No snapshots yet. Record one now and again after making progress.")}`};
+A.setAge=wrap((id,el)=>{X.age[id]=Math.max(0,+el.value||0)});
+A.snap=wrap(()=>{const d=debt();X.snaps.push({d:new Date().toLocaleDateString("en-GB",{day:"2-digit",month:"2-digit"}),debt:d.tot,open:d.it.length,over:d.od.length})});A.snapClr=wrap(()=>{X.snaps=[]});
+
+/* 12. AI agents */
+EX.ag=JSON.stringify([{name:"Support chatbot",purpose:"answer product questions for customers",untrustedInput:true,humanApproval:false,credential:"shared-admin-key",tools:[{name:"search_catalog",endpoints:["GET /api/products"]},{name:"lookup_account",endpoints:["GET /api/users/*","GET /api/admin/users"]},{name:"issue_refund",endpoints:["POST /api/payments/confirm"]}]},{name:"Order status agent",purpose:"report order status",untrustedInput:false,humanApproval:true,credential:"orders-readonly",tools:[{name:"list_orders",endpoints:["GET /api/orders"]}]}],null,1);
+V.agents=()=>{const r=X.ag;return head("AI Agent Security","Map each AI agent to the API endpoints its tools can call, then review for excessive permissions and prompt-injection exposure.")+msg()+
+ note("info","Rule-based review of the agent definition you provide. It does not run or probe any agent.")+`<div class="card fx" style="margin-bottom:14px"><b>Agents and tools (JSON)</b>${ta("ag",12)}<div class="row">${runBtn("agRun","Review agents")}${exBtn("ag")}</div></div>`+
+ (r?r.map((a,ai)=>`<div class="card fx" style="margin-bottom:12px"><div class="row" style="justify-content:space-between"><b>${esc(a.name)}</b>${sevB(a.worst)}</div><div class="small muted">Purpose: ${esc(a.purpose)}</div>
+ ${tbl(["Tool","Endpoints it can reach"],a.map.map(m=>`<tr><td class="mono">${esc(m[0])}</td><td class="small mono">${m[1].map(esc).join("<br>")||"-"}</td></tr>`))}
+ ${a.iss.length?a.iss.map(x=>`<div>${sevB(x[0])} <span class="small">${esc(x[1])}</span></div>`).join(""):note("ok","No excessive-permission rules matched.")}
+ <div class="small muted">Least-privilege guidance: give each tool its own read-only scope, require human approval for state-changing calls, and keep untrusted content away from tools that can write or read sensitive data.</div>
+ ${a.iss.length?`<div class="row">${runBtn("agAdd","Add issues to findings",ai)}</div>`:""}</div>`).join(""):"")};
+A.agRun=wrap(()=>{const ags=jin("ag"),eps=[...S.ep.values()];if(!Array.isArray(ags))throw new Error("Expected a JSON array of agents.");const rk={CRITICAL:4,HIGH:3,MEDIUM:2,LOW:1,INFO:0};
+ X.ag=ags.map(a=>{const iss=[],map=[],reach=[];(a.tools||[]).forEach(t=>{const names=[];(t.endpoints||[]).forEach(p=>{if(/^\s*(\*\s*\*?|\*\s+\*)\s*$/.test(p))iss.push(["CRITICAL",`Tool "${t.name}" has a wildcard grant covering every endpoint`]);const h=eps.filter(e=>glob(p,e.method,e.path));if(!h.length)iss.push(["LOW",`Tool "${t.name}" references "${p}", which matches no known endpoint`]);h.forEach(e=>{names.push(e.method+" "+e.path);reach.push({t:t.name,e})})});map.push([t.name,names])});
+  const wr=reach.filter(r=>isWrite(r.e)),se=reach.filter(r=>r.e.sensitivity==="HIGH"||/admin/i.test(r.e.path)),pu=String(a.purpose||"").toLowerCase();
+  if(wr.length&&!a.humanApproval)iss.push(["HIGH",`Can call ${wr.length} state-changing endpoint(s) with no human approval step`]);
+  se.forEach(r=>{const seg=r.e.path.split("/").filter(s=>s&&!/^\{|^api$|^v\d/i.test(s));if(!seg.some(s=>pu.includes(s.toLowerCase())))iss.push(["HIGH",`Tool "${r.t}" reaches ${r.e.method} ${r.e.path} (sensitive/admin), which the stated purpose does not mention`])});
+  if(a.untrustedInput&&(wr.length||se.length))iss.push(["HIGH","Handles untrusted input while holding write or sensitive access: a prompt injection could trigger those calls"]);
+  if(/admin|root|shared/i.test(a.credential||""))iss.push(["MEDIUM",`Runs with broad credential "${a.credential}". Use a dedicated least-privilege identity`]);
+  const seen=new Set(),u=iss.filter(x=>!seen.has(x[1])&&seen.add(x[1])).sort((x,y)=>rk[y[0]]-rk[x[0]]);return{name:a.name||"agent",purpose:a.purpose||"(not stated)",map,iss:u,worst:u.length?u[0][0]:"INFO"}})});
+A.agAdd=wrap(i=>{const a=X.ag[i];a.iss.filter(x=>x[0]!=="LOW").forEach(x=>addF({title:`AI agent "${a.name}": ${x[1]}`,category:"API5:2023 Broken Function Level Authorization",severity:x[0],confidence:"MEDIUM",source:"AI agent permission review",method:"Rule-based review of declared agent tools",evidence:[{note:"Agent definition",data:JSON.stringify({agent:a.name,purpose:a.purpose,tools:a.map},null,1)}],fp:["Permissions may be narrower in the real deployment"]}));ui.msg={k:"ok",t:"Added as SUSPECTED findings."}});
+
+/* 13. Team collaboration */
+const ROLES={Owner:3,Admin:2,Analyst:1,Viewer:0},me=()=>X.members.find(m=>m.id===X.me)||X.members[0],can=l=>ROLES[me().role]>=l;
+const notify=(to,t)=>X.notes.unshift({to,t,at:new Date().toLocaleTimeString()});const mname=id=>(X.members.find(m=>m.id===id)||{name:"(removed)"}).name;
+V.team=()=>{const m=me(),mine=X.notes.filter(n=>n.to.includes(m.id)),F=S.findings;return head("Team Collaboration","Members, roles, comments, approvals and notifications. Use “Acting as” to see how permissions change per person.")+msg()+
+ note("info","Demo collaboration: stored in this tab only, no real sign-in or email. Owner/Admin manage members and approve; Analysts comment and request approvals; Viewers are read-only. Nobody can approve their own request.")+
+ `<div class="row" style="margin-bottom:12px"><b>Acting as</b><select data-act="tmMe">${X.members.map(x=>`<option value="${x.id}" ${x.id===X.me?"selected":""}>${esc(x.name)} (${x.role})</option>`).join("")}</select></div>
+ <div class="grid2"><div class="card fx"><b>Members</b>${tbl(["Name","Role",""],X.members.map(x=>`<tr><td>${esc(x.name)}</td><td><select data-act="tmRole" data-arg="${x.id}" ${can(2)?"":"disabled"}>${Object.keys(ROLES).map(r=>`<option ${x.role===r?"selected":""}>${r}</option>`).join("")}</select></td><td>${can(2)?`<button class="btn g small" data-act="tmRm" data-arg="${x.id}">Remove</button>`:""}</td></tr>`))}
+ <div class="row"><input type="text" id="tmn" placeholder="Name" style="width:150px"><select id="tmr">${["Analyst","Viewer","Admin"].map(r=>`<option>${r}</option>`).join("")}</select><button class="btn" data-act="tmAdd" ${can(2)?"":"disabled"}>Add member</button></div></div>
+ <div class="card fx"><b>Notifications for ${esc(m.name)} (${mine.length})</b>${mine.length?mine.slice(0,8).map(n=>`<div class="small"><span class="muted">${n.at}</span> ${esc(n.t)}</div>`).join(""):'<span class="small muted">Nothing yet.</span>'}</div></div>
+ <h2>Comments and approvals</h2>${F.length?`<div class="grid2"><div class="card fx"><b>Comment on a finding</b><select id="cf">${F.map(f=>`<option value="${f.id}">[${f.severity}] ${esc(f.title.slice(0,60))}</option>`).join("")}</select><input type="text" id="ct" placeholder="Comment (use @name to notify)"><div class="row"><button class="btn" data-act="tmCom" ${can(1)?"":"disabled"}>Post comment</button></div>${X.comments.slice().reverse().slice(0,6).map(c=>`<div class="small"><b>${esc(mname(c.by))}</b> on ${c.fid}: ${esc(c.t)}</div>`).join("")}</div>
+ <div class="card fx"><b>Request approval</b><select id="af">${F.map(f=>`<option value="${f.id}">[${f.severity}] ${esc(f.title.slice(0,60))}</option>`).join("")}</select><select id="at"><option>Mark as false positive</option><option>Accept risk</option></select><input type="text" id="ar" placeholder="Reason (required)"><div class="row"><button class="btn" data-act="tmReq" ${can(1)?"":"disabled"}>Request approval</button></div></div></div>`:empty("No findings yet to discuss.")}`+
+ (X.approvals.length?tbl(["Request","Finding","By","Status",""],X.approvals.map(a=>`<tr><td>${esc(a.type)}<div class="small muted">${esc(a.why)}</div></td><td class="mono">${a.fid}</td><td>${esc(mname(a.by))}</td><td>${chip(a.st,a.st==="Approved"?"var(--ok)":a.st==="Rejected"?"var(--crit)":"var(--med)")}</td><td>${a.st==="Pending"&&can(2)&&a.by!==X.me?`<button class="btn small" data-act="tmDec" data-arg="${a.id}|Approved">Approve</button> <button class="btn g small" data-act="tmDec" data-arg="${a.id}|Rejected">Reject</button>`:a.st==="Pending"?'<span class="small muted">needs another Admin/Owner</span>':""}</td></tr>`)):"")};
+const need=(l,w)=>{if(!can(l))throw new Error(me().role+" role cannot "+w+".")};
+A.tmMe=wrap((_,el)=>{X.me=el.value});
+A.tmRole=wrap((id,el)=>{need(2,"change roles");const t=X.members.find(x=>x.id===id);if(el.value==="Owner"&&me().role!=="Owner")throw new Error("Only an Owner can grant Owner.");if(t.role==="Owner"&&X.members.filter(x=>x.role==="Owner").length===1&&el.value!=="Owner")throw new Error("Keep at least one Owner.");t.role=el.value;notify([id],"Your role is now "+t.role)});
+A.tmRm=wrap(id=>{need(2,"remove members");const t=X.members.find(x=>x.id===id);if(t.role==="Owner"&&X.members.filter(x=>x.role==="Owner").length===1)throw new Error("Cannot remove the last Owner.");if(id===X.me)throw new Error("You cannot remove yourself while acting as that member.");X.members=X.members.filter(x=>x.id!==id)});
+A.tmAdd=wrap(()=>{need(2,"add members");const n=val("tmn").trim();if(!n)throw new Error("Enter a name.");const m={id:"M"+(seq++),name:n,role:val("tmr")};X.members.push(m);notify([m.id],"You were added as "+m.role)});
+A.tmCom=wrap(()=>{need(1,"comment");const t=val("ct").trim();if(!t)throw new Error("Write a comment first.");const fid=val("cf");X.comments.push({fid,by:X.me,t});const to=X.members.filter(x=>x.id!==X.me&&t.toLowerCase().includes("@"+x.name.toLowerCase())).map(x=>x.id);if(to.length)notify(to,me().name+" mentioned you on "+fid)});
+A.tmReq=wrap(()=>{need(1,"request approvals");const why=val("ar").trim();if(!why)throw new Error("A reason is required.");const a={id:"A"+(seq++),fid:val("af"),type:val("at"),why,by:X.me,st:"Pending"};X.approvals.push(a);notify(X.members.filter(x=>ROLES[x.role]>=2&&x.id!==X.me).map(x=>x.id),me().name+" requested: "+a.type+" for "+a.fid)});
+A.tmDec=wrap(arg=>{const[id,d]=arg.split("|");need(2,"approve");const a=X.approvals.find(x=>x.id===id);if(a.by===X.me)throw new Error("You cannot decide your own request.");a.st=d;
+ if(d==="Approved"&&a.type.startsWith("Mark")){const f=S.findings.find(x=>x.id===a.fid);if(f){f.status="FALSE_POSITIVE";f.reviewNote=a.why+" (approved by "+me().name+")";f.needsReview=false}}notify([a.by],a.type+" for "+a.fid+" was "+d.toLowerCase()+" by "+me().name)});
+document.addEventListener("input",e=>{if(e.target.dataset&&e.target.dataset.k)X.in[e.target.dataset.k]=e.target.value});
+document.addEventListener("change",e=>{const t=e.target;if(t.dataset&&t.dataset.chg)A[t.dataset.chg](t.dataset.arg,t);if(t.id==="incA"){ui.incA=t.value;rerender()}});
+
+$("#menuBtn").addEventListener("click",()=>$("#rail").classList.toggle("open"));
+/* ---------- Error and Fix Guide ---------- */
+const EF_API={API1:"Check on the server that the signed-in user owns the requested record.",API2:"Require and validate a token on this route. Reject missing or expired tokens with 401.",API3:"Return and accept only an explicit list of allowed fields.",API4:"Add rate limits, page size limits and timeouts.",API5:"Add a server-side role check to this route and deny by default.",API6:"Limit how often and in what order this business action can run.",API7:"Allow outgoing requests only to an approved list of hosts.",API8:"Fix the server configuration: set the missing security header, restrict CORS or hide version details.",API9:"Document the endpoint, or retire it if it is no longer needed.",API10:"Validate data from third-party APIs before using it."};
+const EF_RULES=[
+ [/^HTTP\S*\s+400/i,"MEDIUM","400 Bad request","Check the body and parameters against the specification, and name the invalid field in the reply."],
+ [/^HTTP\S*\s+401/i,"MEDIUM","401 Not authenticated","Send a valid Authorization header and renew expired tokens."],
+ [/^HTTP\S*\s+403/i,"MEDIUM","403 Not allowed","Check the caller's role and ownership of the record."],
+ [/^HTTP\S*\s+404/i,"LOW","404 Not found","Check the URL, ID, method and route registration."],
+ [/^HTTP\S*\s+405/i,"LOW","405 Method not allowed","Use the documented method or add a handler for it."],
+ [/^HTTP\S*\s+429/i,"LOW","429 Too many requests","Wait for the Retry-After time, then retry with increasing delays."],
+ [/^HTTP\S*\s+5\d\d/i,"HIGH","Server error","Find this request in the server logs, handle the exception and return a generic message."],
+ [/"(password|secret|api_?key|ssn|card_?number)"\s*:/i,"HIGH","Sensitive data in the response","Remove private fields before sending the response."],
+ [/SQL syntax|SQLSTATE|ORA-\d+/i,"HIGH","Database error exposed","Use parameterised queries and hide database messages."],
+ [/"stack"\s*:|\bat .+:\d+:\d+|Traceback/i,"HIGH","Stack trace exposed","Log stack traces on the server only."],
+ [/^access-control-allow-origin:\s*\*/i,"MEDIUM","Open CORS policy","Allow only your own front-end address unless the data is public."],
+ [/^(x-powered-by|server):.*(express|php|\d)/i,"LOW","Server technology disclosed","Remove the header or its version details."]];
+const efCard=(title,sev,where,proof,fix,verify)=>`<div class="card" style="margin-top:12px">${sevB(sev)} <b>${esc(title)}</b><p><b>Where:</b> ${esc(where)}</p>${proof?`<pre class="mono" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(proof)}</pre>`:""}<p><b>How to resolve:</b> ${esc(fix)}</p><p class="muted"><b>Verify:</b> ${esc(verify)}</p></div>`;
+V["error-fix"]=()=>{
+ const lines=(ui.efRes||"").split("\n"),hits=[];
+ if(ui.efRes)EF_RULES.forEach(([re,sev,t,fix])=>{const i=lines.findIndex(l=>re.test(l.trim()));if(i>=0)hits.push(efCard(t,sev,(ui.efEp||"Endpoint not given")+", response line "+(i+1),lines[i].trim(),fix,"Send the request again, paste the new response and confirm this item is gone."))});
+ const found=S.findings.filter(f=>f.status!=="FALSE_POSITIVE").map(f=>efCard(f.title+(f.sample?" (SAMPLE)":""),f.severity,f.endpointKey||"Endpoint not recorded",f.evidence&&f.evidence[0]?f.evidence[0].data:"",EF_API[f.category.split(":")[0]]||"Review the evidence and correct the affected code.",f.repro||"Repeat the original test."));
+ return head("Error and Fix Guide","See where each API error or defect is and how to resolve it.")+sampleNote()+
+ `<div class="card"><b>Check an API response</b><p class="small muted">Paste the status line, headers and body. Remove real passwords and tokens first. Only common problems are detected.</p><input id="efEp" aria-label="Endpoint" placeholder="GET /api/users/1" value="${esc(ui.efEp||"").replace(/"/g,"&quot;")}" style="width:100%;margin-bottom:8px"><textarea id="efRes" aria-label="API response" rows="8" style="width:100%" placeholder="HTTP/1.1 500 Internal Server Error">${esc(ui.efRes||"")}</textarea><div class="row" style="margin-top:8px"><button data-act="efCheck">Check response</button><button data-act="efSample">Try a sample error</button></div></div>`+
+ (ui.efRes?(hits.join("")||note("info","No problems matched these rules. This does not prove the API is secure.")):"")+
+ `<h2 style="margin-top:22px">Defects in your project findings</h2>`+(found.join("")||empty("No findings yet. Load the sample project or run a check in the Vulnerability Scanner."))};
+A.efCheck=()=>{ui.efEp=val("efEp").trim();ui.efRes=val("efRes").trim();rerender(true)};
+A.efSample=()=>{ui.efEp="GET /api/users/1";ui.efRes='HTTP/1.1 500 Internal Server Error\naccess-control-allow-origin: *\nx-powered-by: Express\n\n{"error":"SQL syntax error",\n"password":"sample123",\n"stack":"at getUser (users.js:42:11)"}';rerender(true)};
+
+/* ---------- integrated modules ---------- */
+const LOG=[],log=t=>{LOG.unshift({t,at:new Date().toLocaleTimeString()});LOG.length=Math.min(LOG.length,8)};
+let M={on:null,ev:[],al:[],q:"",sev:""},busy=false;
+const SV=["CRITICAL","HIGH","MEDIUM","LOW"],live=()=>S.findings.filter(f=>f.status!=="FALSE_POSITIVE");
+const counts=()=>Object.fromEntries(SV.map(s=>[s,live().filter(f=>f.severity===s).length]));
+const total=()=>S.ep.size?Math.max(0,Math.round(100-live().reduce((a,f)=>a+score(f).s*1.6,0))):null;
+const card=(k,v)=>`<div class="card stat"><div class="k">${k}</div><div class="v">${v}</div></div>`;
+const stats=()=>{const c=counts();return `<div class="grid">${card("APIs discovered",S.ep.size)}${card("Vulnerabilities",live().length)}${card("Security score",total()===null?"–":total()+"/100")}${SV.map(s=>card(sevB(s),c[s])).join("")}</div>`};
+const fix=f=>f.fix||EF_API[(f.category||"").split(":")[0]]||"Review the evidence, correct the server-side control and test again.";
+const alerts=n=>M.al.slice(0,n).map(a=>`<tr><td>${a.at}</td><td>${sevB(a.sev)}</td><td>${esc(a.t)}</td><td class="mono">${esc(a.src)}</td></tr>`);
+
+V.home=()=>head("Dashboard","Demo results, calculated in your browser.")+sampleNote()+stats()+
+ `<h2>Modules</h2><div class="grid">${NAV.slice(1,5).map(n=>`<a class="card" href="#${n[0]}">${n[1]}</a>`).join("")}</div>
+ <h2>Recent security alerts</h2>${M.al.length?tbl(["Time","Severity","Alert","Source"],alerts(5)):empty("No alerts yet. Start the simulation in <a href='#monitoring'>Threat Monitoring</a>.")}
+ <h2>Recent analysis activity</h2>${LOG.length?tbl(["Time","Activity"],LOG.map(l=>`<tr><td>${l.at}</td><td>${esc(l.t)}</td></tr>`)):empty("No activity yet. Run a check in <a href='#analysis'>AI Security Analysis</a>.")}`;
+
+const SECRETS=[["AWS access key",/AKIA[0-9A-Z]{16}/],["Google API key",/AIza[0-9A-Za-z_-]{35}/],["JWT token",/eyJ[\w-]+\.[\w-]+\.[\w-]+/],["Private key",/-----BEGIN [A-Z ]*PRIVATE KEY-----/],["Hard-coded secret or password",/(api[_-]?key|secret|token|password)["']?\s*[:=]\s*["'][^"'\s]{6,}["']/i]];
+function addRule(title,cat,sev,key,data){if(S.findings.some(f=>f.title===title&&f.endpointKey===key))return 0;
+ S.findings.push({id:"F"+(seq++),title,category:cat,severity:sev,status:"SUSPECTED",confidence:"LOW",endpointKey:key,source:"Rule check",method:"Rule-based check of imported data",evidence:[{note:"Matched rule",data}],fp:["May be intended by design"],repro:"Verify manually in an authorized test environment.",needsReview:true});return 1}
+V.run=()=>head("Run analysis","Rule-based checks of your inventory, traffic records and pasted text. This is not a trained AI model, and it sends no requests to any API.")+msg()+
+ `<div class="card fx"><label for="sec">Text to scan for exposed keys and tokens (optional, use fake values)</label><textarea id="sec" rows="4" placeholder='api_key = "demo-123456789"'></textarea><div class="row"><button class="btn" data-act="analyze" ${busy?"disabled":""}>${busy?"Analyzing…":"Run analysis"}</button></div></div>`+
+ (live().length?tbl(["Severity","Finding","Endpoint","Risk","Fix"],live().map(f=>`<tr><td>${sevB(f.severity)}</td><td>${esc(f.title)}<div class="small muted">${esc(f.category)}</div></td><td>${epLabel(f.endpointKey)}</td><td>${score(f).s}/10</td><td>${esc(fix(f))}</td></tr>`)):empty("No findings yet."));
+A.analyze=()=>{const text=val("sec");if(!S.ep.size&&!text.trim()){ui.msg={k:"err",t:"Nothing to analyze. Import an API or paste some text first."};return rerender(true)}
+ busy=true;rerender(true);setTimeout(()=>{let n=0;for(const e of S.ep.values()){
+  if(e.sensitivity!=="LOW"&&e.requiresAuth===false)n+=addRule("Sensitive endpoint without authentication","API2:2023 Broken Authentication","HIGH",e.key,"requiresAuth = false");
+  if(!e.documented&&e.observed)n+=addRule("Undocumented endpoint receiving traffic","API9:2023 Improper Inventory Management","MEDIUM",e.key,e.observed+" requests");
+  if(e.deprecated&&e.observed)n+=addRule("Deprecated endpoint still accessible","API9:2023 Improper Inventory Management","MEDIUM",e.key,e.observed+" requests");
+  if(/admin|debug|internal/i.test(e.path))n+=addRule("Privileged endpoint needs an authorization review","API5:2023 Broken Function Level Authorization","MEDIUM",e.key,e.path);
+  const bad=S.traffic.filter(t=>t.key===e.key&&(t.status===401||t.status===403)).reduce((a,t)=>a+t.count,0);
+  if(bad>=3)n+=addRule("Repeated denied requests (suspicious behaviour)","API2:2023 Broken Authentication","LOW",e.key,bad+" responses were 401 or 403")}
+  SECRETS.forEach(([name,re])=>{if(re.test(text))n+=addRule(name+" exposed in pasted text","API8:2023 Security Misconfiguration","CRITICAL",null,"Value hidden")});
+  busy=false;log(`Analysis finished: ${n} new finding(s)`);ui.msg={k:"ok",t:`Analysis finished. ${n} new finding(s).`};rerender(true)},700)};
+
+const PAT=[["GET","/api/products",200,"",null],["GET","/api/users/17",200,"",null],["POST","/api/auth/login",401,"Repeated failed login","MEDIUM"],["GET","/api/products?id=1' OR '1'='1",400,"SQL injection pattern","CRITICAL"],["GET","/api/files?name=../../etc/passwd",403,"Path traversal pattern","HIGH"],["GET","/api/admin/users",403,"Denied admin access","HIGH"]];
+const monBody=()=>{const q=M.q.toLowerCase(),ev=M.ev.filter(e=>(!M.sev||e.sev===M.sev)&&(e.src+e.req+e.t).toLowerCase().includes(q));
+ return `<div class="grid">${card("Requests",M.ev.length)}${card("Alerts",M.al.length)}${card("Rate-limit hits",M.al.filter(a=>a.t.startsWith("Rate")).length)}</div><h2>Alerts</h2>${M.al.length?tbl(["Time","Severity","Alert","Source"],alerts(8)):empty("No alerts.")}<h2>Activity</h2>${ev.length?tbl(["Time","Source","Request","Status","Threat"],ev.slice(0,30).map(e=>`<tr><td>${e.at}</td><td class="mono">${e.src}</td><td class="mono">${esc(e.req)}</td><td>${e.st}</td><td>${e.sev?sevB(e.sev)+" "+esc(e.t):"Normal"}</td></tr>`)):empty("No matching requests.")}`};
+V.monitor=()=>head("Live monitor","SIMULATED traffic generated in your browser. No real API is contacted. Rate limit: 8 requests per client in 10 seconds.")+
+ `<div class="row" style="margin-bottom:12px"><button class="btn" data-act="mon">${M.on?"Stop simulation":"Start simulation"}</button><input type="search" id="mq" placeholder="Search activity" aria-label="Search activity" value="${esc(M.q)}"><select id="ms" aria-label="Severity"><option value="">All severities</option>${SV.map(s=>`<option ${M.sev===s?"selected":""}>${s}</option>`).join("")}</select></div><div id="mon">${monBody()}</div>`;
+const paint=()=>{const e=$("#mon");if(e)e.innerHTML=monBody()};
+function tick(){const now=Date.now(),burst=Math.random()<.35,[m,p,st,t,sev]=burst?PAT[0]:PAT[Math.random()*PAT.length|0];
+ const e={now,at:new Date().toLocaleTimeString(),src:"203.0.113."+(burst?99:10+(Math.random()*5|0)),req:m+" "+p,st,t,sev};
+ const n=M.ev.filter(x=>x.src===e.src&&now-x.now<10000).length;if(n>=8){e.st=429;e.t="Rate limit exceeded";e.sev="HIGH"}
+ M.ev.unshift(e);M.ev.length=Math.min(M.ev.length,100);
+ if(e.sev&&!M.al.some(a=>a.t===e.t&&a.src===e.src&&now-a.now<10000)){M.al.unshift(e);M.al.length=Math.min(M.al.length,50)}paint()}
+const stop=()=>{clearInterval(M.on);M.on=null};
+A.mon=()=>{if(M.on){stop();log("Traffic simulation stopped")}else{M.on=setInterval(tick,900);log("Traffic simulation started");tick()}rerender(true)};
+document.addEventListener("input",e=>{if(e.target.id==="mq"){M.q=e.target.value;paint()}});
+document.addEventListener("change",e=>{if(e.target.id==="ms"){M.sev=e.target.value;paint()}});
+
+V.summary=()=>head("Security report","Recommendations are rule-based guidance, not output from an AI model. Findings need manual verification.")+sampleNote()+
+ `<p><button class="btn" data-act="pdf">Download PDF report</button></p>`+msg()+stats()+`<h2>Findings and remediation</h2>`+
+ (live().length?tbl(["Severity","Finding","Endpoint","Suggested remediation"],[...live()].sort((a,b)=>SV.indexOf(a.severity)-SV.indexOf(b.severity)).map(f=>`<tr><td>${sevB(f.severity)}</td><td>${esc(f.title)}</td><td>${epLabel(f.endpointKey)}</td><td>${esc(fix(f))}</td></tr>`)):empty("No findings yet. Run an analysis first."));
+function makePdf(lines){const clean=s=>String(s).replace(/[^\x20-\x7e]/g,"-"),out=[];
+ lines.forEach(l=>{let s=clean(l);do{let c=s.length>90?s.lastIndexOf(" ",90):s.length;if(c<1)c=90;out.push(s.slice(0,c));s=s.slice(c).trim()}while(s)});
+ const pages=[];for(let i=0;i<out.length;i+=48)pages.push(out.slice(i,i+48));
+ const o=["<</Type/Catalog/Pages 2 0 R>>",`<</Type/Pages/Count ${pages.length}/Kids[${pages.map((_,i)=>(4+i*2)+" 0 R").join(" ")}]>>`,"<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"];
+ pages.forEach((p,i)=>{const s="BT /F1 11 Tf 15 TL 50 790 Td "+p.map(l=>`(${l.replace(/[\\()]/g,"\\$&")}) Tj T*`).join(" ")+" ET";
+  o.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 3 0 R>>>>/Contents ${5+i*2} 0 R>>`,`<</Length ${s.length}>>stream\n${s}\nendstream`)});
+ let d="%PDF-1.4\n";const at=o.map((b,i)=>{const n=d.length;d+=`${i+1} 0 obj\n${b}\nendobj\n`;return n});const x=d.length;
+ return d+`xref\n0 ${o.length+1}\n0000000000 65535 f \n`+at.map(n=>String(n).padStart(10,"0")+" 00000 n \n").join("")+`trailer\n<</Size ${o.length+1}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`}
+A.pdf=()=>{try{const c=counts(),L=["APIShield - Smart Security Report","DEMO / SIMULATED RESULTS - verify manually","Generated: "+new Date().toLocaleString(),"",`APIs discovered: ${S.ep.size}`,pay&&pay.out?`Estimated money at risk (payment records): Rs ${atRisk(pay.out)}`:"Payment records: none with results",`Security score: ${total()??"not available"} / 100`,SV.map(s=>s+": "+c[s]).join("   "),"","FINDINGS"];
+ live().forEach((f,i)=>L.push("",`${i+1}. [${f.severity}] ${f.title}`,`Endpoint: ${f.endpointKey||"not recorded"}   Risk: ${score(f).s}/10   Status: ${f.status}`,"Fix: "+fix(f)));
+ L.push("","Recommendations are rule-based and not generated by an AI model.");
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([makePdf(L)],{type:"application/pdf"}));a.download="APIShield-report.pdf";document.body.appendChild(a);a.click();a.remove();
+ log("PDF report downloaded");ui.msg={k:"ok",t:"Report downloaded."}}catch(e){ui.msg={k:"err",t:"Could not create the PDF: "+e.message}}rerender(true)};
+
+const MOD={dashboard:[["Overview","home"]],
+ inventory:[["Inventory","apis"],["Discover and import","discovery"],["Documentation check","reality","versions"],["Attack surface","surface","third-party"]],
+ analysis:[["Run analysis","run"],["Header and token checks","scanner","error-fix"],["Access control","auth-testing","authz","blast-radius","agents"],["Logic and code","business-logic","workflow","code-analysis"],["Risk and advice","risk","analyst","decision"],["Fix and verify","remediation","verification"]],
+ monitoring:[["Live monitor","monitor"],["Traffic records","traffic","incidents"],["Safe testing","safe-scan","simulation"]],
+ report:[["Summary and PDF","summary"],["Exports and compliance","reports","compliance"],["Coverage and debt","coverage","debt"]],
+ settings:[["Settings","config"],["Team","team"]]};
+const tab={};
+function route(){const h=location.hash.slice(1)||"dashboard";if(MOD[h])return[h,tab[h]||0];
+ for(const m in MOD){const i=MOD[m].findIndex(t=>t.includes(h,1));if(i>=0)return[m,tab[m]=i]}return["dashboard",0]}
+function rerender(keep){const y=window.scrollY,[m,i]=route(),t=MOD[m][i];buildNav(m);
+ const tabs=MOD[m].length>1?`<div class="row" style="margin-bottom:16px">${MOD[m].map((x,j)=>`<button class="btn ${j===i?"":"g"}" data-act="tab" data-arg="${m}|${j}" aria-pressed="${j===i}">${x[0]}</button>`).join("")}</div>`:"";
+ $("#view").innerHTML=tabs+t.slice(1).map(k=>`<section style="margin-bottom:28px">${V[k]()}</section>`).join("");
+ $("#dataTag").textContent=S.sample?"Sample project loaded":S.ep.size?"Your imported data":"No data yet";window.scrollTo(0,keep?y:0)}
+function render(){rerender();$("#rail").classList.remove("open")}
+A.tab=arg=>{const[m,j]=arg.split("|");tab[m]=+j;history.replaceState(null,"","#"+m);rerender()};
+const wipe=A.clearAll;A.clearAll=()=>{stop();M={on:null,ev:[],al:[],q:"",sev:""};LOG.length=0;wipe()};
+window.addEventListener("hashchange",render);
+/* keep the original dashboard charts and posture figures */
+const summaryCards=V.home;V.home=()=>{const d=document.createElement("div");d.innerHTML=V.dashboard();const g=d.querySelector(".grid");g.firstElementChild.remove();
+ return summaryCards().replace("<h2>Modules</h2>",()=>`<h2>Security posture</h2>${g.outerHTML}${d.querySelector(".grid2").outerHTML}<h2>Modules</h2>`)};
+/* keep typed text, and confirm actions that were silent */
+const toast=t=>{let e=$("#toast");if(!e){e=document.createElement("div");e.id="toast";e.setAttribute("role","status");e.style.cssText="position:fixed;right:16px;bottom:16px;max-width:calc(100vw - 32px);z-index:50;background:var(--panel2);border:1px solid var(--cyan);border-radius:8px;padding:10px 14px";document.body.appendChild(e)}e.textContent=t;e.hidden=false;clearTimeout(e.t);e.t=setTimeout(()=>e.hidden=true,4000)};
+const FIELDS="#view textarea[id]:not([readonly])";
+let shown="";const draw=rerender;
+rerender=keep=>{const here=route().join(),old=here===shown?[...document.querySelectorAll(FIELDS)].map(e=>[e.id,e.value]):[],m=ui.msg;
+ draw(keep);shown=here;old.forEach(([id,v])=>{const e=document.getElementById(id);if(e&&v&&!e.value)e.value=v});if(m&&keep!==false)toast(m.t)};
+const wiped=A.clearAll;A.clearAll=()=>{shown="";wiped()};
+const loaded=A.loadSample;A.loadSample=()=>{shown="";loaded()};
+const need1=(name,id,text)=>{const f=A[name];A[name]=(a,el)=>val(id).trim()?f(a,el):toast(text)};
+need1("efCheck","efRes","Paste an API response first, or load the example.");
+const copied=A.copy;A.copy=id=>{copied(id);toast("Copied to clipboard.")};
+/* demo-only tools removed: live authorization testing, safe scan, AI analyst, team */
+MOD.analysis[2]=["Access control","auth-testing","blast-radius","agents"];
+MOD.analysis[4]=["Risk and advice","risk","decision"];
+MOD.monitoring[2]=["What-if simulation","simulation"];
+MOD.settings=[["Settings","prefs"]];
+["authz","safe-scan","analyst","team","config"].forEach(k=>delete V[k]);
+V.prefs=()=>head("Settings","Manage the data held in this browser tab. It resets when you reload the page.")+
+ `<div class="card row"><button class="btn" data-act="loadSample">Load sample project</button><button class="btn g" data-act="clearAll">Clear all data</button></div>`;
+const trim=(k,re,to="")=>{const f=V[k];V[k]=()=>f().replace(re,to)};
+trim("scanner",/This static demo cannot[^<]*?APIShield analyses them\.[^<]*/,"Paste response headers you captured yourself and APIShield analyses them.");
+trim("auth-testing",/Currently: static JWT[^<]*/,"Checks a test JWT for common configuration weaknesses, inside your browser.");
+trim("reports",/ The static demo cannot save files[^<]*/," Download the PDF under Summary and PDF.");
+trim("traffic",/ Anomaly detection and live telemetry are not implemented\./,"");
+trim("remediation","from a finding in the Vulnerability Scanner","from a finding under Header and token checks");
+/* ---------- payment log checker ---------- */
+const PAYH="order_id,payment_id,order_amount,paid_amount,payment_status,order_status,refund_amount";
+const PAYS=PAYH+"\n11,P101,500,500,success,shipped,0\n12,P102,750,750,success,paid,0\n13,P102,750,750,success,paid,0\n14,P104,999,9,success,paid,0\n15,P105,400,0,failed,paid,0\n16,P106,300,300,success,refunded,450\n18,P108,1200,0,pending,shipped,0";
+let pay=null;
+function checkPay(text){const rows=text.trim().split(/\r?\n/).filter(l=>l.trim()).map(l=>l.split(",").map(c=>c.trim()));
+ const head0=(rows.shift()||[]).join(",").toLowerCase().replace(/^\ufeff/,"");
+ if(head0!==PAYH)throw new Error("The first line must be exactly: "+PAYH);
+ if(!rows.length)throw new Error("Add at least one record under the header.");
+ const out=[],ids={},paid={},ok=s=>["success","captured","paid"].includes(s);
+ rows.forEach((r,i)=>{const n=i+2;if(r.length!==7)throw new Error(`Line ${n} must have 7 values.`);
+  const[o,p,oa,pa,ps0,os0,rf]=r,amt=[oa,pa,rf].map(Number),ps=ps0.toLowerCase(),os=os0.toLowerCase();
+  if(!o||[oa,pa,rf].some(v=>v==="")||amt.some(v=>!Number.isFinite(v)||v<0))throw new Error(`Line ${n} needs an order ID and valid amounts.`);
+  const add=(check,sev,why,fx)=>{const[a,b,c]=amt,risk=check==="Amount mismatch"?Math.abs(a-b):check==="Excess refund"?c-b:/Duplicate|twice/.test(check)?b:a;
+   out.push({check,sev,o,n,why,fx,risk:Math.round(risk*100)/100,oa:a,pa:b,p,api:check==="Excess refund"?"POST /api/payments/refund":check==="Shipped before payment"?"POST /api/orders/ship":"POST /api/payments/confirm"})};
+  if(p&&ok(ps)){if(ids[p])add("Duplicate payment","CRITICAL",`Payment ${p} is also used on line ${ids[p]}`,"Accept each payment ID only once.");else ids[p]=n;
+   if(paid[o]&&paid[o]!==p)add("Order paid twice","HIGH",`Order ${o} has two successful payments`,"Allow one successful payment per order and refund the extra one.");paid[o]=p}
+  if(ok(ps)&&Math.abs(amt[0]-amt[1])>.005)add("Amount mismatch","CRITICAL",`Order amount ${oa}, paid ${pa}`,"Compare the paid amount with the order amount on the server.");
+  if(["shipped","delivered"].includes(os)&&!ok(ps))add("Shipped before payment","HIGH",`Order is ${os} but payment is ${ps}`,"Ship only after the gateway confirms success.");
+  else if(os==="paid"&&!ok(ps))add("Marked paid without success","CRITICAL",`Payment is ${ps} but order is paid`,"Mark an order paid only after a verified success status.");
+  if(amt[2]>amt[1])add("Excess refund","HIGH",`Refunded ${rf}, paid ${pa}`,"Reject refunds larger than the remaining paid amount.")});
+ return{total:rows.length,out}}
+V.pay=()=>head("Payment log checker","Paste or upload order and payment records as CSV. They are checked inside your browser. Use test data, never card numbers.")+
+ `<div class="card fx"><label for="paycsv">Records</label><textarea id="paycsv" rows="9" placeholder="${PAYH}"></textarea><input type="file" id="payfile" accept=".csv,text/csv" aria-label="Upload CSV file"><div class="row"><button class="btn" data-act="payRun">Check payments</button><button class="btn g" data-act="paySample">Load example</button></div></div>`+
+ payResult()+`<p><button class="btn g" data-act="story" data-arg="admin">Show story: admin access without permission</button></p><div id="story">${storyHtml()}</div>`;
+const rs=n=>"₹"+n.toLocaleString("en-IN"),atRisk=o=>Object.values(o.reduce((m,x)=>(m[x.n]=Math.max(m[x.n]||0,x.risk),m),{})).reduce((a,b)=>a+b,0);
+function payResult(){if(!pay)return"";if(pay.err)return note("err",esc(pay.err));if(!pay.out.length)return note("ok",`<b>PASS</b>: these checks found no problems in ${pay.total} records.`);
+ const list=pay.out.map((x,i)=>[x,i]).sort((a,b)=>SV.indexOf(a[0].sev)-SV.indexOf(b[0].sev)||b[0].risk-a[0].risk);
+ return `<div class="grid" style="margin:14px 0">${card("Estimated money at risk",rs(atRisk(pay.out)))}${card("Problems found",pay.out.length)}${card("Records checked",pay.total)}</div><p class="small muted">Estimated from the records given, counting each line once. Listed in fix-first order. The API named is a suggestion, not proof.</p>`+
+ tbl(["Order","Problem","Severity","Money at risk","Proof","How to fix","Likely API to check","Story"],list.map(([x,i])=>`<tr><td class="mono">${esc(x.o)}</td><td>${x.check}</td><td>${sevB(x.sev)}</td><td><b>${rs(x.risk)}</b></td><td>Line ${x.n}: ${esc(x.why)}</td><td>${x.fx}</td><td class="mono">${x.api}</td><td>${/Amount|Duplicate/.test(x.check)?`<button class="btn small" data-act="story" data-arg="${i}">Show story</button>`:"-"}</td></tr>`))}
+/* attack story: [active box, text] */
+let st=null,timer=null;
+function steps(){const x=st.x,f=st.fix;if(!x)return["Admin access without permission",[[0,"A normal user signs in"],[1,"The user requests GET /api/admin/users"],[1,f?"The API checks the user's role":"The API checks only that the user is signed in"],f?[1,"Fixed: request rejected with 403 Forbidden"]:[2,"Problem: the database returns every user's details"]]];
+ if(/Duplicate/.test(x.check))return[`Duplicate payment, order ${x.o}`,[[0,`Payment ${x.p} has already been used once`],[1,`The same ID ${x.p} is sent again for order ${x.o}`],[1,f?"The API looks up whether this ID was used":"The API does not check whether this ID was used"],f?[1,"Fixed: the repeated payment is rejected"]:[2,`Problem: ${rs(x.risk)} is credited again`]]];
+ const under=x.pa<x.oa;return[`Wrong amount, order ${x.o}`,[[0,`Customer places a ${rs(x.oa)} order`],[1,`A confirmation arrives for ${rs(x.pa)}`],[1,f?"The API compares the paid and order amounts":"The API accepts it without comparing amounts"],f?[1,"Fixed: the order is rejected for review"]:[2,`Problem: order marked paid, ${rs(x.risk)} ${under?"not received":"charged extra"}`]]]}
+function storyHtml(){if(!st)return"";const[title,list]=steps(),[at,text]=list[st.i],end=st.i===list.length-1,col=end?(st.fix?"var(--ok)":"var(--crit)"):"var(--cyan)",x=n=>16.66+n*33.33;
+ return `<div class="card" style="margin-top:12px"><h2 style="margin-top:0">Simulation: ${esc(title)}</h2><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center">${["Customer","Your API","Database"].map((n,i)=>`<div style="border:2px solid ${i===at?col:"var(--line)"};border-radius:8px;padding:14px 4px">${n}</div>`).join("")}</div>
+ <div style="position:relative;height:28px"><span class="dot-move" style="position:absolute;top:8px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:${col};left:${x(at)}%;--from:${x(st.prev)}%"></span></div>
+ <p aria-live="polite" style="color:${col}">Step ${st.i+1} of ${list.length}: ${esc(text)}</p><div class="row"><button class="btn" data-act="play">Play</button><button class="btn g" data-act="next">${end?"Restart":"Next"}</button><button class="btn g" data-act="mode" aria-pressed="${st.fix}">${st.fix?"Showing: after fix":"Showing: before fix"}</button></div></div>`}
+const halt=()=>{clearInterval(timer);timer=null},show=()=>{const e=$("#story");if(e)e.innerHTML=storyHtml();else halt()},move=i=>{st.prev=steps()[1][st.i][0];st.i=i;show()};
+A.story=a=>{halt();st={x:a==="admin"?null:pay.out[+a],i:0,prev:0,fix:false};show();$("#story").scrollIntoView({block:"nearest"})};
+A.next=()=>{halt();move((st.i+1)%4)};
+A.play=()=>{halt();move(0);timer=setInterval(()=>{if(st.i>=3)return halt();move(st.i+1)},1600)};
+A.mode=()=>{halt();st.fix=!st.fix;st.i=0;st.prev=0;show()};
+document.head.insertAdjacentHTML("beforeend","<style>@keyframes dotgo{from{left:var(--from)}}.dot-move{animation:dotgo .6s ease}@media (prefers-reduced-motion:reduce){.dot-move{animation:none}}</style>");
+const drop=()=>{S.findings=S.findings.filter(f=>f.source!=="Payment log")};
+A.paySample=()=>{$("#paycsv").value=PAYS};
+A.payRun=()=>{halt();st=null;try{pay=checkPay(val("paycsv"));drop();pay.out.forEach(x=>S.findings.push({id:"F"+(seq++),title:`${x.check} (order ${x.o}, line ${x.n}), Rs ${x.risk} at risk`,category:"Payment integrity",severity:x.sev,status:"DETECTED",confidence:"MEDIUM",endpointKey:null,source:"Payment log",method:"Rule check of uploaded records",evidence:[{note:"Record check",data:x.why}],fp:["The export may be incomplete"],repro:"Compare with the payment gateway dashboard.",needsReview:true,fix:x.fx}));
+ log(`Payment check: ${pay.out.length} problem(s) in ${pay.total} records`)}catch(e){pay={err:e.message};drop()}rerender(true)};
+document.addEventListener("change",e=>{if(e.target.id!=="payfile"||!e.target.files[0])return;const f=e.target.files[0];if(f.size>200000)return toast("Choose a CSV file under 200 KB.");f.text().then(t=>{$("#paycsv").value=t;toast("File loaded. Press Check payments.")},()=>toast("Could not read that file."))});
+MOD.analysis.splice(1,0,["Payment log checker","pay"]);
+const reset=A.clearAll;A.clearAll=()=>{pay=null;st=null;halt();reset()};
+const resample=A.loadSample;A.loadSample=()=>{pay=null;st=null;halt();resample()};
+/* ---------- live backend ---------- */
+let be={url:"",key:"",target:"",token:"",out:""};
+const inp=(id,label,type="text",ph="")=>`<label for="be-${id}">${label}</label><input type="${type}" id="be-${id}" data-be="${id}" value="${esc(be[id])}" placeholder="${ph}" autocomplete="off">`;
+V.live=()=>head("Live backend","Sends real read-only requests through your own backend server. Test only systems you own or have written permission to test.")+
+ `<div class="card fx" style="max-width:720px">${inp("url","Backend address","url","https://your-service.onrender.com")}${inp("key","App key","password")}${inp("target","Target API address","url","https://your-service.onrender.com/demo/open-admin")}${inp("token","Test token (only for access comparison)","password","demo-token")}
+ <div class="row"><button class="btn" data-act="beScan">Scan headers</button><button class="btn" data-act="beAccess">Compare access</button><button class="btn" data-act="beAI">Explain latest finding with AI</button></div></div>${be.out?`<pre class="ev" style="white-space:pre-wrap">${esc(be.out)}</pre>`:""}`;
+document.addEventListener("input",e=>{const k=e.target.dataset?.be;if(k)be[k]=e.target.value});
+async function call(path,body){const base=be.url.trim().replace(/\/+$/,"");if(!base||!be.key)throw new Error("Enter the backend address and app key.");
+ let r;try{r=await fetch(base+path,{method:"POST",headers:{"content-type":"application/json","x-app-key":be.key},body:JSON.stringify(body)})}catch{throw new Error("Cannot reach the backend. Check the address, wait for it to wake up, and check ALLOWED_ORIGIN.")}
+ const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Request failed: "+r.status);return d}
+const run=job=>async()=>{if(busy)return;busy=true;be.out="Working…";rerender(true);try{be.out=await job()}catch(e){be.out="Error: "+e.message}busy=false;rerender(true)};
+A.beScan=run(async()=>{const d=await call("/api/scan",{url:be.target}),h=Object.entries(d.headers).map(([k,v])=>k+": "+v).join("\n");
+ const found=headerChecks(h,d.status,be.target.startsWith("https"),null).map(f=>({...f,title:f.title+" ("+new URL(be.target).pathname+")",source:"Live scan",method:"Header check of a live response",evidence:[{note:"Captured by your backend",data:h}]}));
+ let n=0;found.forEach(f=>{if(!S.findings.some(x=>x.title===f.title)){S.findings.push(f);n++}});log("Live scan: "+n+" new finding(s)");
+ return `Live response status ${d.status}. ${found.length} header problem(s), ${n} new.\n`+found.map(f=>"- "+f.severity+": "+f.title).join("\n")});
+A.beAccess=run(async()=>{const d=await call("/api/access",{url:be.target,token:be.token}),open=d.guest>=200&&d.guest<300,path=new URL(be.target).pathname;
+ if(open)addRule("Endpoint answered without sign-in ("+path+")","API2:2023 Broken Authentication","HIGH",null,"Guest status "+d.guest);log("Live access comparison run");
+ return `Without token: ${d.guest}\nWith token: ${d.user}\n`+(open?"Review needed: a guest got a successful response. This is a problem only if the data should be private.":"The guest did not get a successful response for this request.")});
+A.beAI=run(async()=>{const f=live().at(-1);if(!f)throw new Error("There is no finding to explain.");const d=await call("/api/explain",{finding:{title:f.title,severity:f.severity,category:f.category}});return `AI explanation (${d.model}) of: ${f.title}\nCheck it yourself; AI can be wrong.\n\n${d.text}`});
+MOD.analysis.push(["Live backend","live"]);
+loadSample();render();
+</script>
+
+</body></html>
